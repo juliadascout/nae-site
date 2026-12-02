@@ -138,7 +138,11 @@ export async function createSession(request, env, quote, origin, catalogue = {},
   if (offerId) meta.offer = offerId;
   /* Priced at the second-course rate (secondcourse.js): the webhook checks
      the total against that, and the email says which course it was. */
-  if (secondCourse && !offerId) meta.second_course = "1";
+  if (secondCourse && !offerId) {
+    meta.second_course = "1";
+    /* The credit this session used, so the webhook prices it the same way. */
+    if (q.secondCourse && Number(q.secondCourse.credit) > 0) meta.credit = q.secondCourse.credit;
+  }
   const taxRate = await hstRate(env);
 
   const session = await stripe(env, "POST", "/checkout/sessions", {
@@ -259,6 +263,7 @@ function saleFrom(s, catalogue) {
     } : null,
     withKit: md.with_kit === "1",
     secondCourse: md.second_course === "1",
+    credit: Number(md.credit) || 0,
     locationId: md.location_id || null,
     currency: (s.currency || "cad").toUpperCase(),
     subtotal: money(s.amount_subtotal),
@@ -300,7 +305,7 @@ function checkAgainstQuote(sale, quote, catalogue) {
   if (sale.discount) return;
   const q = sale.offer
     ? offerQuote(catalogue, sale.offer, sale.locationId, sale.withKit, { ignoreEnd: true })
-    : quote(sale.courseId, sale.withKit, { secondCourse: sale.secondCourse });
+    : quote(sale.courseId, sale.withKit, { secondCourse: sale.secondCourse, credit: sale.credit });
   if (q.error) {
     console.error("stripe: paid session names a course the price list refuses -", sale.sessionId, sale.courseId, q.error);
     return;

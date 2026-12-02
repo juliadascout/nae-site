@@ -45,7 +45,7 @@ const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
 
 /* Price the order here, from the build-time catalogue. The request names a
    course and says whether the kit is wanted; it never names an amount. */
-function quote(courseId, withKit, { secondCourse = false } = {}) {
+function quote(courseId, withKit, { secondCourse = false, credit = 0 } = {}) {
   const c = prices.courses[courseId];
   if (!c) return { error: "Unknown course" };
 
@@ -60,12 +60,15 @@ function quote(courseId, withKit, { secondCourse = false } = {}) {
     return { error: "This course cannot be paid for online" };
   }
 
-  /* A student's second course: 20% off the course fee, never the kit
-     (secondcourse.js says who qualifies). */
-  const fee = secondCourse ? Math.round(c.price * (100 - SECOND_COURSE.percent)) / 100 : c.price;
+  /* Two or more courses: 20% off this course fee, less any credit still owed
+     for courses bought at full price before; never the kit, never below $0
+     (secondcourse.js says who qualifies and what credit is owed). */
+  const off = secondCourse ? Math.round(c.price * SECOND_COURSE.percent) / 100 : 0;
+  const used = secondCourse ? Math.min(Math.max(0, Number(credit) || 0), c.price - off) : 0;
+  const fee = Math.round((c.price - off - used) * 100) / 100;
   const items = [
     {
-      name: (secondCourse ? `${c.name.slice(0, 95)} (${SECOND_COURSE.percent}% off, second course)` : c.name).slice(0, 127),
+      name: (secondCourse ? `${c.name.slice(0, 90)} (${SECOND_COURSE.percent}% multi-course discount)` : c.name).slice(0, 127),
       quantity: "1",
       /* The category says which line is the course and which the kit
          (stripe.js labels the confirmation's lines from it). */
@@ -95,7 +98,7 @@ function quote(courseId, withKit, { secondCourse = false } = {}) {
   return {
     course: c,
     items,
-    secondCourse: secondCourse ? { percent: SECOND_COURSE.percent, saved: money(c.price - fee) } : null,
+    secondCourse: secondCourse ? { percent: SECOND_COURSE.percent, off: money(off), credit: money(used), saved: money(c.price - fee) } : null,
     amount: {
       currency_code: prices.currency,
       value: money(subtotal + tax),
@@ -149,8 +152,8 @@ export default {
       if (path === "/api/checkout/quote" && request.method === "GET") {
         const id = url.searchParams.get("courseId") || "";
         /* Signed in with a course already bought: the second-course price. */
-        const sc = await secondCourse(request, env, id);
-        const q = quote(id, url.searchParams.get("kit") === "1", { secondCourse: sc.eligible });
+        const sc = await secondCourse(request, env, id, prices);
+        const q = quote(id, url.searchParams.get("kit") === "1", { secondCourse: sc.eligible, credit: sc.credit });
         if (q.error) return fail(400, q.error);
         return json({
           signedIn: sc.signedIn,
@@ -169,8 +172,8 @@ export default {
           /* The same second-course answer the quote gave, worked out again
              here: the page's word for it is never taken. */
           const peek = await request.clone().json().catch(() => ({}));
-          const sc = peek && !peek.offer ? await secondCourse(request, env, String(peek.courseId || "")) : { eligible: false };
-          const priced = (id, kit) => quote(id, kit, { secondCourse: sc.eligible });
+          const sc = peek && !peek.offer ? await secondCourse(request, env, String(peek.courseId || ""), prices) : { eligible: false };
+          const priced = (id, kit) => quote(id, kit, { secondCourse: sc.eligible, credit: sc.credit });
           const r = await createSession(request, env, priced, url.origin + base, prices,
             sc.eligible ? { secondCourse: true, email: sc.email } : {});
           return r.error ? fail(r.status, r.error) : json({ url: r.url });
