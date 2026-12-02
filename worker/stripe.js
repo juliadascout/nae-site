@@ -121,7 +121,7 @@ const itemsFromTag = (s) => String(s || "").split("|").filter(Boolean).map((p) =
 /* POST /api/checkout/session { courseId, withKit, locationId, returnPath }
    or, for a Black Friday workshop, { offer, locationId, withKit }
    -> { url } of Stripe's hosted payment page. */
-export async function createSession(request, env, quote, origin, catalogue = {}) {
+export async function createSession(request, env, quote, origin, catalogue = {}, { secondCourse = false, email = null } = {}) {
   let body;
   try { body = await request.json(); } catch (e) { return { status: 400, error: "Expected JSON" }; }
 
@@ -136,6 +136,13 @@ export async function createSession(request, env, quote, origin, catalogue = {})
   const back = origin + returnPath(offerId ? BF_PATH : body.returnPath);
   const meta = { course_id: courseId, with_kit: withKit ? "1" : "0", location_id: locationId, items: itemsTag(q) };
   if (offerId) meta.offer = offerId;
+  /* Priced at the second-course rate (secondcourse.js): the webhook checks
+     the total against that, and the email says which course it was. */
+  if (secondCourse && !offerId) {
+    meta.second_course = "1";
+    /* The credit this session used, so the webhook prices it the same way. */
+    if (q.secondCourse && Number(q.secondCourse.credit) > 0) meta.credit = q.secondCourse.credit;
+  }
   const taxRate = await hstRate(env);
 
   const session = await stripe(env, "POST", "/checkout/sessions", {
@@ -158,11 +165,15 @@ export async function createSession(request, env, quote, origin, catalogue = {})
        on the price after the discount. */
     /* Not on a Black Friday workshop: its price is already the offer, and
        BF20 is "not applicable on the above packages" (Vagisha, 24 Nov). */
-    allow_promotion_codes: !offerId,
+    /* Nor on a second course: its 20% is instead of a code, not on top. */
+    allow_promotion_codes: !offerId && !meta.second_course,
+    /* The account that earned the second-course price is the one that pays. */
+    ...(meta.second_course && email ? { customer_email: email } : {}),
     metadata: meta,
     /* On the payment too: refunds and disputes arrive naming the payment,
        and this says which course it was without a lookup. */
-    payment_intent_data: { metadata: { course_id: courseId, with_kit: meta.with_kit, ...(offerId ? { offer: offerId } : {}) } },
+    payment_intent_data: { metadata: { course_id: courseId, with_kit: meta.with_kit, ...(offerId ? { offer: offerId } : {}),
+      ...(meta.second_course ? { second_course: "1" } : {}) } },
     success_url: `${back}?paid={CHECKOUT_SESSION_ID}`,
     cancel_url: `${back}?checkout=cancelled`,
   });
@@ -251,6 +262,8 @@ function saleFrom(s, catalogue) {
       text: `${whenText(offer)}${studio ? ", " + studio : ""}`,
     } : null,
     withKit: md.with_kit === "1",
+    secondCourse: md.second_course === "1",
+    credit: Number(md.credit) || 0,
     locationId: md.location_id || null,
     currency: (s.currency || "cad").toUpperCase(),
     subtotal: money(s.amount_subtotal),
@@ -292,7 +305,7 @@ function checkAgainstQuote(sale, quote, catalogue) {
   if (sale.discount) return;
   const q = sale.offer
     ? offerQuote(catalogue, sale.offer, sale.locationId, sale.withKit, { ignoreEnd: true })
-    : quote(sale.courseId, sale.withKit);
+    : quote(sale.courseId, sale.withKit, { secondCourse: sale.secondCourse, credit: sale.credit });
   if (q.error) {
     console.error("stripe: paid session names a course the price list refuses -", sale.sessionId, sale.courseId, q.error);
     return;

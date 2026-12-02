@@ -9,6 +9,7 @@ import bookingConfig from "./booking-config.json";
 import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook, health } from "./stripe.js";
 import { BF_PATH, saleOpen } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
+import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
 
 /* The site is static. This Worker serves it, and adds the endpoints a
    checkout needs, because a checkout cannot be done safely from the page alone:
@@ -44,7 +45,7 @@ const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
 
 /* Price the order here, from the build-time catalogue. The request names a
    course and says whether the kit is wanted; it never names an amount. */
-function quote(courseId, withKit) {
+function quote(courseId, withKit, { secondCourse = false, credit = 0 } = {}) {
   const c = prices.courses[courseId];
   if (!c) return { error: "Unknown course" };
 
@@ -59,14 +60,20 @@ function quote(courseId, withKit) {
     return { error: "This course cannot be paid for online" };
   }
 
+  /* Two or more courses: 20% off this course fee, less any credit still owed
+     for courses bought at full price before; never the kit, never below $0
+     (secondcourse.js says who qualifies and what credit is owed). */
+  const off = secondCourse ? Math.round(c.price * SECOND_COURSE.percent) / 100 : 0;
+  const used = secondCourse ? Math.min(Math.max(0, Number(credit) || 0), c.price - off) : 0;
+  const fee = Math.round((c.price - off - used) * 100) / 100;
   const items = [
     {
-      name: c.name.slice(0, 127),
+      name: (secondCourse ? `${c.name.slice(0, 90)} (${SECOND_COURSE.percent}% multi-course discount)` : c.name).slice(0, 127),
       quantity: "1",
       /* The category says which line is the course and which the kit
          (stripe.js labels the confirmation's lines from it). */
       category: "DIGITAL_GOODS",
-      unit_amount: { currency_code: prices.currency, value: money(c.price) },
+      unit_amount: { currency_code: prices.currency, value: money(fee) },
     },
   ];
 
@@ -91,6 +98,7 @@ function quote(courseId, withKit) {
   return {
     course: c,
     items,
+    secondCourse: secondCourse ? { percent: SECOND_COURSE.percent, off: money(off), credit: money(used), saved: money(c.price - fee) } : null,
     amount: {
       currency_code: prices.currency,
       value: money(subtotal + tax),
@@ -142,10 +150,14 @@ export default {
       /* What will I be charged? Answered by the same quote() the session uses,
          so the total on the page and the total charged cannot disagree. */
       if (path === "/api/checkout/quote" && request.method === "GET") {
-        const q = quote(url.searchParams.get("courseId") || "",
-                        url.searchParams.get("kit") === "1");
+        const id = url.searchParams.get("courseId") || "";
+        /* Signed in with a course already bought: the second-course price. */
+        const sc = await secondCourse(request, env, id, prices);
+        const q = quote(id, url.searchParams.get("kit") === "1", { secondCourse: sc.eligible, credit: sc.credit });
         if (q.error) return fail(400, q.error);
         return json({
+          signedIn: sc.signedIn,
+          secondCourse: q.secondCourse,
           currency: q.amount.currency_code,
           items: q.items.map((i) => ({ name: i.name, value: i.unit_amount.value })),
           subtotal: q.amount.breakdown.item_total.value,
@@ -157,7 +169,13 @@ export default {
       if (path === "/api/checkout/session" && request.method === "POST") {
         if (!checkoutReady(env)) return fail(503, "Checkout is not open yet");
         try {
-          const r = await createSession(request, env, quote, url.origin + base, prices);
+          /* The same second-course answer the quote gave, worked out again
+             here: the page's word for it is never taken. */
+          const peek = await request.clone().json().catch(() => ({}));
+          const sc = peek && !peek.offer ? await secondCourse(request, env, String(peek.courseId || ""), prices) : { eligible: false };
+          const priced = (id, kit) => quote(id, kit, { secondCourse: sc.eligible, credit: sc.credit });
+          const r = await createSession(request, env, priced, url.origin + base, prices,
+            sc.eligible ? { secondCourse: true, email: sc.email } : {});
           return r.error ? fail(r.status, r.error) : json({ url: r.url });
         } catch (e) {
           return fail(502, "Could not start the payment", e.message);

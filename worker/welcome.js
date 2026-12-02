@@ -25,7 +25,7 @@ const json = (body, status = 200) =>
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   });
 
-async function whoIs(request, env) {
+export async function whoIs(request, env) {
   if (!env.ACCOUNTS) return null;
   try {
     const r = await env.ACCOUNTS.fetch(new Request("https://accounts.internal/api/auth/me", {

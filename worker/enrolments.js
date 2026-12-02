@@ -36,9 +36,11 @@ export async function recordEnrolment(env, sale) {
          subtotal, tax, total, payer_name, payer_email, location_id,
          payment_status, stage, stage_since,
          provider, stripe_session_id, stripe_payment_intent, discount)
-       VALUES (?, ?, 'checkout', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
-      crypto.randomUUID(), now, sale.courseId || "", sale.courseName || sale.courseId || "",
+      /* "checkout-multi": priced at the multi-course rate (secondcourse.js
+         reads it back to give the first course's credit only once). */
+      crypto.randomUUID(), now, sale.secondCourse ? "checkout-multi" : "checkout", sale.courseId || "", sale.courseName || sale.courseId || "",
       sale.withKit ? 1 : 0, sale.currency || "CAD",
       sale.subtotal ?? null, sale.tax ?? null, sale.total ?? null,
       sale.payerName || null, sale.payerEmail || null,

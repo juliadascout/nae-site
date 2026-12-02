@@ -233,6 +233,24 @@
         tot.appendChild(el("span", null, "Total"));
         tot.appendChild(el("span", "tnum", "$" + cad(q.total) + " " + q.currency));
         summary.appendChild(tot);
+        /* Two or more courses: 20% off the course fees, the earlier course's
+           share credited here (worker/secondcourse.js). The Worker decides it
+           from the signed-in account; this only says so: applied, or how to
+           get it. */
+        if (q.secondCourse) {
+          var said = "Multi-course: 20% off this course fee ($" + cad(q.secondCourse.off) + ")";
+          if (Number(q.secondCourse.credit) > 0) said += " and $" + cad(q.secondCourse.credit) + " back on your earlier course";
+          summary.appendChild(el("p", "co-note", said + " — you save $" + cad(q.secondCourse.saved) + " before HST."));
+        } else if (q.signedIn === false) {
+          var hint = el("p", "co-note");
+          hint.appendChild(document.createTextNode("Taking two or more courses? "));
+          var link = document.createElement("a");
+          link.href = BASE + "/account/";
+          link.textContent = "Sign in";
+          hint.appendChild(link);
+          hint.appendChild(document.createTextNode(" after your first, then come back to this page: 20% comes off your course fees."));
+          summary.appendChild(hint);
+        }
         if (payButton) {
           payButton.textContent = "Pay $" + cad(q.total) + " " + q.currency;
           payButton.disabled = false;
