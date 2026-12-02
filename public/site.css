@@ -502,6 +502,8 @@ hr.r{border:0;border-top:1px solid var(--rule-2);margin:1.15rem 0}
   font-weight:700;color:var(--ink)}
 .co-policy{margin:0;font-size:.82rem;color:var(--muted)}
 .co-policy a{color:var(--vir-ink)}
+.co-note{margin:.35rem 0 0;font-size:.82rem;color:var(--vir-ink)}
+.co-note a{color:var(--vir-ink);font-weight:600}
 .co-msg{margin:0;font-size:.9rem;color:var(--ink-2)}
 .co-msg[data-kind="error"]{color:var(--plum)}
 .co-msg[data-kind="done"]{background:var(--good-bg);color:var(--good-fg);

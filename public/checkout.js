@@ -233,6 +233,21 @@
         tot.appendChild(el("span", null, "Total"));
         tot.appendChild(el("span", "tnum", "$" + cad(q.total) + " " + q.currency));
         summary.appendChild(tot);
+        /* A second course is 20% off its course fee (worker/secondcourse.js).
+           The Worker decides it from the signed-in account; this only says
+           so: applied, or how to get it. */
+        if (q.secondCourse) {
+          summary.appendChild(el("p", "co-note", "Second course: " + q.secondCourse.percent + "% off the course fee — you save $" + cad(q.secondCourse.saved) + " before HST."));
+        } else if (q.signedIn === false) {
+          var hint = el("p", "co-note");
+          hint.appendChild(document.createTextNode("Taking a second course with us? "));
+          var link = document.createElement("a");
+          link.href = BASE + "/account/";
+          link.textContent = "Sign in";
+          hint.appendChild(link);
+          hint.appendChild(document.createTextNode(", then come back to this page: 20% comes off the course fee."));
+          summary.appendChild(hint);
+        }
         if (payButton) {
           payButton.textContent = "Pay $" + cad(q.total) + " " + q.currency;
           payButton.disabled = false;
