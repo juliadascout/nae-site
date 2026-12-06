@@ -581,25 +581,6 @@
    "calendar": null,
    "hours": null
   },
-  "ins-maria": {
-   "name": "Maria",
-   "locationIds": [
-    "loc-stc"
-   ],
-   "courseIds": [
-    "crs-basic-body-wax-and-brazilian",
-    "crs-basic-body-waxing",
-    "crs-basic-makeup-training-on-self",
-    "crs-facial-training",
-    "crs-makeup-artist-training-on-other",
-    "crs-microdermabrasion-and-facial-training",
-    "crs-business-development",
-    "crs-teeth-whitening-training",
-    "crs-spray-tan"
-   ],
-   "calendar": null,
-   "hours": null
-  },
   "ins-tavia": {
    "name": "Tavia",
    "locationIds": [

@@ -6,6 +6,7 @@ import { SCHOLARSHIP_PATH, handleScholarship } from "./scholarship.js";
 import { SIMULATE_PATH, handleTestPurchase, isSimulated, simulatedStatus } from "./simulate.js";
 import { BOOKING_PREFIX, handleBooking } from "./booking.js";
 import bookingConfig from "./booking-config.json";
+import classes from "./classes.json";
 import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook, health } from "./stripe.js";
 import { BF_PATH, saleOpen } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
@@ -196,7 +197,7 @@ export default {
       /* Booking course sessions, for students who have paid (booking.js). */
       if (path.startsWith(BOOKING_PREFIX)) {
         try {
-          return await handleBooking(request, env, new URL(base ? url.origin + path + url.search : url), bookingConfig, { ctx, catalogue: prices });
+          return await handleBooking(request, env, new URL(base ? url.origin + path + url.search : url), bookingConfig, { ctx, catalogue: prices, classes });
         } catch (e) {
           return fail(500, "Booking did not go through", e.message);
         }

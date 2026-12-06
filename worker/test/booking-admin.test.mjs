@@ -44,12 +44,13 @@ const add = (id, course, status, email, extra = {}) => db.prepare(
 ).bind(id, new Date().toISOString(), extra.plan || id, course, extra.room || null, extra.instructor || null, extra.start || null, extra.end || null,
   extra.n || null, email, extra.name || 'Test Person', status, extra.wishes ? JSON.stringify(extra.wishes) : null).run();
 const R1 = crypto.randomUUID(), R2 = crypto.randomUUID(), R3 = crypto.randomUUID(), N1 = crypto.randomUUID();
-await add(R1, 'lash', 'requested', 'sam@example.com', { name: 'Sam Test', wishes: [{ date: D1, time: '09:00' }] });
+await add(R1, 'lash', 'requested', 'sam@example.com', { name: 'Sam Test', wishes: [{ date: D2, time: '09:00' }, { date: D1, time: '09:00' }] });
 await add(R2, 'nails', 'requested', 'kim@example.com', { wishes: [{ date: D1, time: '10:00' }] });
 await add(R3, 'lash', 'requested', 'lee@example.com', { wishes: [{ date: D3, time: '13:00' }] });
 await add(N1, 'nails', 'booked', 'other@example.com', { room: 'Main Room', instructor: 'ann', start: `${D1}T10:00`, end: `${D1}T14:00`, n: 1 });
 
-const beaScope = { courseIds: ['lash'], locationIds: ['loc-a'] };
+const beaScope = { instructorId: 'bea', courseIds: ['lash'], locationIds: ['loc-a'] };
+const annScope = { instructorId: 'ann', courseIds: ['lash', 'nails'], locationIds: ['loc-a'] };
 
 /* reading */
 let cat = await staff.catalogue(c);
@@ -70,14 +71,42 @@ r = await staff.approve(c, { id: R1, starts: [`${D1}T09:00`], actor: 'jules@exam
 check('approve: needs the whole plan (2 sessions)', r.status === 400 && /2 sessions/.test(r.error), r.error);
 r = await staff.approve(c, { id: R2, starts: [`${D1}T10:00`], scope: beaScope });
 check('approve: an instructor cannot take another course', r.status === 403);
+r = await staff.approve(c, { id: R1, starts: [`${D2}T09:00`, `${D1}T09:00`], instructorId: 'bea', scope: beaScope });
+check('approve: an instructor can no longer take a class themselves', r.status === 403 && /Bid/.test(r.error), JSON.stringify(r));
+
+/* bids */
+r = await staff.bid(c, { id: R2, scope: beaScope });
+check('bid: not on a course the instructor does not teach', r.status === 403);
+r = await staff.bid(c, { id: R1, note: 'Free all week' });
+check('bid: only an instructor bids', r.status === 403);
+r = await staff.bid(c, { id: R1, scope: beaScope, note: 'Free all week' });
+check('bid: Bea bids on Sam\'s lash request', r.ok, JSON.stringify(r));
+r = await staff.bid(c, { id: R1, scope: annScope });
+check('bid: Ann bids too', r.ok);
+r = await staff.bid(c, { id: R1, scope: beaScope, note: 'Mornings best' });
+check('bid: bidding again updates the note, one bid each', r.ok
+  && (await db.prepare('SELECT COUNT(*) AS n FROM class_bids WHERE request_id = ?').bind(R1).first()).n === 2);
+r = await staff.queue(c, { scope: beaScope, from: D1, to: D3 });
+let mine = r.requests.find((x) => x.id === R1);
+check('queue: an instructor sees only their own bid', mine.bids.length === 1 && mine.bids[0].instructor === 'Bea' && mine.bids[0].note === 'Mornings best');
+r = await staff.queue(c, { from: D1, to: D3 });
+check('queue: staff see every bid', r.requests.find((x) => x.id === R1).bids.map((b) => b.instructorId).sort().join() === 'ann,bea');
+const beaBid = r.requests.find((x) => x.id === R1).bids.find((b) => b.instructorId === 'bea').id;
+r = await staff.approveBid(c, { id: R1, bidId: beaBid, scope: annScope });
+check('approveBid: an instructor cannot approve', r.status === 403);
 told.length = 0;
-r = await staff.approve(c, { id: R1, starts: [`${D2}T09:00`, `${D1}T09:00`], instructorId: 'bea', scope: beaScope, actor: 'bea@example.com' });
-check('approve: books both sessions, in order, with the chosen instructor', r.ok && r.sessions.length === 2
+r = await staff.approveBid(c, { id: R1, bidId: beaBid, actor: 'sales@example.com' });
+check('approveBid: books both sessions, in order, with the chosen instructor', r.ok && r.sessions.length === 2
   && r.sessions[0].start === `${D1}T09:00` && r.sessions.every((s) => s.instructorId === 'bea' && s.room === 'Treatment Room'), JSON.stringify(r));
+check('approveBid: says who was chosen and who was passed', r.chosen.instructorId === 'bea' && r.passed.join() === 'ann', JSON.stringify(r));
 const reqRow = await db.prepare('SELECT status, decided_by FROM class_bookings WHERE id = ?').bind(R1).first();
-check('approve: the request is kept, marked approved, with who decided', reqRow.status === 'approved' && reqRow.decided_by === 'bea@example.com');
+check('approve: the request is kept, marked approved, with who decided', reqRow.status === 'approved' && reqRow.decided_by === 'sales@example.com');
+const bidRows = (await db.prepare('SELECT instructor_id, status FROM class_bids WHERE request_id = ? ORDER BY instructor_id').bind(R1).all()).results;
+check('approveBid: bids marked chosen and passed', bidRows.map((b) => `${b.instructor_id}:${b.status}`).join() === 'ann:passed,bea:chosen', JSON.stringify(bidRows));
 check('approve: one "confirmed" email with both sessions', told.length === 1 && told[0].kind === 'confirmed' && told[0].sessions.length === 2
   && told[0].email === 'sam@example.com' && told[0].sessions[0].instructor === 'Bea');
+r = await staff.bid(c, { id: R1, scope: annScope });
+check('bid: none once the request is decided', r.status === 404);
 r = await staff.approve(c, { id: R1, starts: [`${D1}T09:00`, `${D2}T09:00`] });
 check('approve: a request is only approved once', r.status === 404);
 r = await staff.approve(c, { id: R2, starts: [`${D1}T10:00`] });
@@ -125,6 +154,27 @@ r = await staff.decline(c, { id: R3, reason: 'no instructor that week', scope: b
 check('decline: the request closes', r.ok && (await db.prepare('SELECT status FROM class_bookings WHERE id = ?').bind(R3).first()).status === 'declined');
 check('decline: one "declined" email with the times asked for', told.length === 1 && told[0].kind === 'declined' && told[0].wishes.length === 1);
 check('bad ids are refused, not looked up', (await staff.cancel(c, { id: "1' OR 1=1 --" })).status === 404);
+
+/* A dated class: approving a bid books its one session at the class's times. */
+const K1 = crypto.randomUUID(), K2 = crypto.randomUUID();
+await add(K1, 'lash', 'requested', 'kai@example.com', { wishes: [{ date: D3, time: '10:00', end: '14:00', classId: 'k1' }] });
+await add(K2, 'lash', 'requested', 'liv@example.com', { wishes: [{ date: D3, time: '10:00', end: '14:00', classId: 'k1' }] });
+await staff.bid(c, { id: K1, scope: beaScope });
+let q2 = await staff.queue(c, {});
+r = await staff.approveBid(c, { id: K1, bidId: q2.requests.find((x) => x.id === K1).bids[0].id, actor: 'sales@example.com' });
+check('approveBid (class): one session at the class times, with the bidder', r.ok && r.sessions.length === 1
+  && r.sessions[0].start === `${D3}T10:00` && r.sessions[0].end === `${D3}T14:00` && r.sessions[0].instructorId === 'bea'
+  && r.sessions[0].room === 'Treatment Room', JSON.stringify(r));
+await staff.bid(c, { id: K2, scope: annScope });
+q2 = await staff.queue(c, {});
+r = await staff.approveBid(c, { id: K2, bidId: q2.requests.find((x) => x.id === K2).bids[0].id, actor: 'sales@example.com' });
+check('approveBid (class): a second student joins, with a warning when the instructor differs', r.ok
+  && r.warnings.some((w) => /with Bea/.test(w)), JSON.stringify(r));
+const K3 = crypto.randomUUID();
+await add(K3, 'lash', 'requested', 'mo@example.com', { wishes: [{ date: D3, time: '10:00' }] });
+await staff.bid(c, { id: K3, scope: beaScope });
+r = await staff.decline(c, { id: K3, reason: 'Full', actor: 'sales@example.com' });
+check('decline: open bids are passed, and named', r.ok && r.passed.join() === 'bea', JSON.stringify(r));
 
 console.log(`\n  ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

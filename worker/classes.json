@@ -1,0 +1,40 @@
+{
+ "classes": [
+  {
+   "id": "cls-2026-12-08-waxing-stc",
+   "courseId": "crs-basic-body-waxing",
+   "studio": "loc-stc",
+   "date": "2026-12-08",
+   "endDate": null,
+   "start": "15:00",
+   "end": "19:00"
+  },
+  {
+   "id": "cls-2026-12-11-microderm-stc",
+   "courseId": "crs-microdermabrasion-and-facial-training",
+   "studio": "loc-stc",
+   "date": "2026-12-11",
+   "endDate": null,
+   "start": "10:00",
+   "end": "14:00"
+  },
+  {
+   "id": "cls-2026-12-11-threading-stc",
+   "courseId": "crs-threading",
+   "studio": "loc-stc",
+   "date": "2026-12-11",
+   "endDate": null,
+   "start": "15:00",
+   "end": "19:00"
+  },
+  {
+   "id": "cls-2026-12-15-facial-rch",
+   "courseId": "crs-facial-training",
+   "studio": "loc-rch",
+   "date": "2026-12-15",
+   "endDate": null,
+   "start": "10:00",
+   "end": "15:00"
+  }
+ ]
+}

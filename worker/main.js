@@ -38,6 +38,9 @@ export class Booking extends WorkerEntrypoint {
   cancel(args) { return run(this, staff.cancel, args); }
   assign(args) { return run(this, staff.assign, args); }
   decline(args) { return run(this, staff.decline, args); }
+  bid(args) { return run(this, staff.bid, args); }
+  withdrawBid(args) { return run(this, staff.withdrawBid, args); }
+  approveBid(args) { return run(this, staff.approveBid, args); }
 }
 
 export default worker;
