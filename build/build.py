@@ -1563,12 +1563,15 @@ def _bf_range():
 # business, review rating, students trained wait for one: Julia, 6 Dec 2026). One line shows at a time and the next one fades in
 # every 10 seconds; it stops on hover or focus, has a pause button (WCAG 2.2.2),
 # and does not move at all for people who ask for reduced motion.
-# Where the banner's sign-up links go. The open-classes page (Kalleigh's dates)
-# is being built; point this at it when it exists. Until then, the course list.
-PROMO_CLASSES = "/courses/"
+# Where the banner's sign-up links go: the open-classes page (Kalleigh's dates,
+# page_classes) when the build has it, the course list when it does not, so the
+# bar never links to a page that was not built, whichever change lands first.
+def promo_classes():
+    return "/classes/" if "page_classes" in globals() else "/courses/"
 
 def promo_lines():
     studios = and_list(l["name"] for l in OPEN)
+    PROMO_CLASSES = promo_classes()
     return [
         (f"{len(OPEN)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
         (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", PROMO_CLASSES),
