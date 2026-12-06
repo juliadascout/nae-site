@@ -43,6 +43,26 @@ const inScope = (scope, row) => !scope || (
   (scope.courseIds || []).includes(row.course_id)
   && (row.location_id === "any" || (scope.locationIds || []).includes(row.location_id)));
 
+/* Who teaches what, where, as the apps have it now. The booking config's
+   instructor list is a snapshot (nae-data tools/booking/make_config.py), so
+   the apps send the live list from Hours & invoices > Team with each call.
+   There an empty list means "every course" or "every studio". The snapshot's
+   own fields (calendar, hours) are kept; anyone not in the live list (archived)
+   is dropped. Without a live list the snapshot is used as it is. */
+export function withInstructors(config, live) {
+  if (!Array.isArray(live)) return config;
+  const allCourses = Object.keys(config.courses || {}), allStudios = Object.keys(config.studios || {});
+  const ids = (v, all) => (Array.isArray(v) && v.length ? v.filter((x) => typeof x === "string" && all.includes(x)) : all);
+  const instructors = {};
+  for (const t of live) {
+    if (!t || typeof t.id !== "string" || !t.id) continue;
+    const had = (config.instructors || {})[t.id] || {};
+    instructors[t.id] = { calendar: null, hours: null, ...had, name: String(t.name || had.name || ""),
+      courseIds: ids(t.courseIds, allCourses), locationIds: ids(t.locationIds, allStudios) };
+  }
+  return { ...config, instructors };
+}
+
 const instructorName = (config, id) => (id && ((config.instructors || {})[id] || {}).name) || "";
 
 function view(config, b) {
