@@ -331,7 +331,7 @@ OPEN = [l for l in LOCS if l["status"] == "open"]
 NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/", "/black-friday/"}
 
 NAV = [("Courses","/courses/"),("Locations","/locations/"),("Areas Served","/areas-served/"),
-       ("Our Team","/our-team/"),("Contact","/contact/"),("Scholarship", "/scholarship/"),]
+       ("Our Team","/our-team/"),("Contact","/contact/"),]
 
 def ld(*objs):
     """Structured data, emitted in the body because a page is a 4-tuple and
@@ -1335,6 +1335,9 @@ def page_contact():
 
 
 # ---------------------------------------------------------------- scholarship
+# Archived 6 Dec 2026 (Julia): applications closed 30 Nov, so the page is no
+# longer built and /scholarship/ redirects to /courses/ (content/redirects.csv).
+# Kept here to bring back for a future round.
 # The Lily Mather Scholarship (11 Nov 2026). The application goes to the
 # Worker (worker/scholarship.js): kept with NAE's records, every administrator
 # emailed, a receipt to the applicant, and - if they choose a password - an
@@ -2306,7 +2309,7 @@ def write_booking_config():
 
 # ---------------------------------------------------------------- build
 PAGES = [page_home(), page_courses(), page_locations(), page_areas(), page_contact(), page_team(),
-         page_account(), page_scholarship(), page_test_purchase(), page_book(), page_black_friday(), page_classes()]
+         page_account(), page_test_purchase(), page_book(), page_black_friday(), page_classes()]
 PAGES += [page_profile(x) for x in PEOPLE]
 PAGES += [page_location(l) for l in LOCS]
 PAGES += [page_course(c) for c in COURSES]
