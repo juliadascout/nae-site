@@ -1559,16 +1559,20 @@ def _bf_range():
 # reach the site from an ad want to know two things: is this a real school, and
 # how do I sign up. So the lines alternate between the two, and every number or
 # name in them comes from the catalogue, never typed in, so they cannot drift
-# from the rest of the site. One line shows at a time and the next one fades in
+# from the rest of the site. No offer and no figure without a source (years in
+# business, review rating, students trained wait for one: Julia, 6 Dec 2026). One line shows at a time and the next one fades in
 # every 10 seconds; it stops on hover or focus, has a pause button (WCAG 2.2.2),
 # and does not move at all for people who ask for reduced motion.
+# Where the banner's sign-up links go. The open-classes page (Kalleigh's dates)
+# is being built; point this at it when it exists. Until then, the course list.
+PROMO_CLASSES = "/courses/"
+
 def promo_lines():
     studios = and_list(l["name"] for l in OPEN)
     return [
         (f"{len(OPEN)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
-        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", "/courses/"),
-        ("Every course finishes with a certificate of completion. Kits are always optional.", "See the courses", "/courses/"),
-        ("Taking two courses? 20% comes off your course fees.", "Pick your courses", "/courses/"),
+        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", PROMO_CLASSES),
+        ("Every course finishes with a certificate of completion. Kits are always optional.", "See the courses", PROMO_CLASSES),
         ("Taught by instructors who work in their subject every day.", "Meet the team", "/our-team/"),
         (f"Not sure which course fits? Talk to us: {SITE['phone']}.", "Book a call", SITE["booking"]),
     ]
