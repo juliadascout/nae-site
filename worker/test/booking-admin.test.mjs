@@ -176,5 +176,28 @@ await staff.bid(c, { id: K3, scope: beaScope });
 r = await staff.decline(c, { id: K3, reason: 'Full', actor: 'sales@example.com' });
 check('decline: open bids are passed, and named', r.ok && r.passed.join() === 'bea', JSON.stringify(r));
 
+
+/* the live instructor list from the apps (Team settings), over the snapshot */
+{
+  const live = staff.withInstructors(config, [
+    { id: 'bea', name: 'Bea', courseIds: [], locationIds: ['loc-a'] },
+    { id: 'cat', name: 'Cat', courseIds: ['nails', 'crs-gone'], locationIds: [] },
+  ]);
+  check('live list: an empty course list means every course', live.instructors.bea.courseIds.join() === 'lash,nails');
+  check('live list: an empty studio list means every studio; unknown ids dropped', live.instructors.cat.locationIds.join() === 'loc-a' && live.instructors.cat.courseIds.join() === 'nails');
+  check('live list: keeps the snapshot\'s hours, drops people not in it', live.instructors.bea.hours === allWeek && !live.instructors.ann);
+  check('live list: none sent, the snapshot as it is', staff.withInstructors(config, undefined) === config);
+  const lc = { ...c, config: live };
+  const cnew = crypto.randomUUID();
+  await add(cnew, 'nails', 'requested', 'new@example.com', { wishes: [{ date: D2, time: '10:00' }] });
+  const catScope = { instructorId: 'cat', courseIds: ['nails'], locationIds: ['loc-a'] };
+  let q = await staff.queue(lc, { scope: catScope, from: D1, to: D3 });
+  check('live list: a newly set-up instructor sees the matching request', q.requests.some((x) => x.id === cnew), JSON.stringify(q.requests.map((x) => x.id)));
+  q = await staff.bid(lc, { id: cnew, scope: catScope, note: 'Can do' });
+  check('live list: ...and can bid on it', q.ok, JSON.stringify(q));
+  q = await staff.bid(c, { id: cnew, scope: catScope });
+  check('...which the old snapshot refused', q.status === 403);
+}
+
 console.log(`\n  ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -18,10 +18,12 @@ import worker from "./index.js";
 import prices from "./prices.json";
 import bookingConfig from "./booking-config.json";
 import * as staff from "./booking-admin.js";
+import { withInstructors } from "./booking-admin.js";
 
 const run = async (self, fn, args) => {
   try {
-    return await fn({ env: self.env, config: bookingConfig, catalogue: prices, ctx: self.ctx }, args || {});
+    const { instructors, ...rest } = args || {};
+    return await fn({ env: self.env, config: withInstructors(bookingConfig, instructors), catalogue: prices, ctx: self.ctx }, rest);
   } catch (e) {
     console.error("booking (apps):", e && e.message);
     return { error: e && e.status ? e.message : "Booking did not go through", status: (e && e.status) || 500 };
@@ -29,7 +31,7 @@ const run = async (self, fn, args) => {
 };
 
 export class Booking extends WorkerEntrypoint {
-  catalogue() { return run(this, staff.catalogue, {}); }
+  catalogue(args) { return run(this, staff.catalogue, args); }
   forStudent(args) { return run(this, staff.forStudent, args); }
   queue(args) { return run(this, staff.queue, args); }
   slots(args) { return run(this, staff.slots, args); }
