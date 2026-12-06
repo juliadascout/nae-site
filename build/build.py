@@ -2243,6 +2243,15 @@ def tidy_body(h):
        screen reader falls back to reading out the file name."""
     h = re.sub(r'src="http://', 'src="https://', h)
 
+    """PayPal buttons from the WordPress days. Payment moved to Stripe Checkout
+       on 29 Oct 2026, and a PayPal "Add to cart" button left in a journal post
+       still takes money: the sale skips the enrolment record, the confirmation
+       email, the lead and HST. Most of these forms came across empty; a few still
+       held a live hosted button. Every one goes, along with PayPal's tracking
+       pixel, so a re-export of the corpus cannot bring one back."""
+    h = re.sub(r'<form\b[^>]*paypal\.com[^>]*>.*?</form>', '', h, flags=re.S | re.I)
+    h = re.sub(r'<img\b[^>]*paypalobjects\.com[^>]*>', '', h, flags=re.I)
+
     """Remap in document order, not by sorted level.
 
        Mapping the distinct levels a post uses onto h2, h3, h4 fixes the set but
