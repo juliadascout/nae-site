@@ -167,21 +167,19 @@
   var awaitingTerms = null; // { apps, google } while the agreement is asked for
   var courseCount = null;   // null until loaded
 
-  /* What each role opens in the apps. The apps decide what is actually
-     allowed (nae-inc worker/auth.js, CAN); this only offers the doors that
-     will open. */
+  /* What each role opens in the NAE app, in the app's own words and order
+     (nae-inc public/app-nav.js, the side menu). The app decides what is
+     actually allowed (nae-inc worker/auth.js, CAN); this only offers the
+     doors that will open. Home comes first: everyone lands there. */
   function toolsFor(role, apps) {
     if (!apps || !ROLE[role]) return [];
     var base = apps.replace(/\/?$/, "/");
-    var t = [
-      { name: "Students", what: role === "instructor" ? "Your classes, and open classes to bid on" : "Students, bookings and class requests", href: base + "students.html" },
-      { name: "Hours & invoices", what: "Log your hours and see your invoices", href: base }
-    ];
-    if (role === "staff" || role === "admin") {
-      t.push({ name: "Contacts", what: "Leads, students and follow-ups", href: base + "crm.html" });
-      t.push({ name: "Inventory", what: "Stock and kits", href: base + "inventory.html" });
-    }
-    if (role === "admin") t.push({ name: "People", what: "Accounts, roles and access requests", href: base + "users.html" });
+    var t = [{ name: "Home", what: "What is waiting on you, and every section you open", href: base + "home.html" }];
+    if (role === "admin" || role === "instructor") t.push({ name: "Calendar", what: role === "instructor" ? "The classes you teach" : "Every class and timeslot", href: base + "#calendar" });
+    t.push({ name: "Students", what: role === "instructor" ? "Your classes, and open classes to bid on" : "Students, leads, bookings and class requests", href: base + "students.html" });
+    t.push({ name: "Hours & invoices", what: "Log your hours and see your invoices", href: base });
+    if (role === "staff" || role === "admin") t.push({ name: "Kits & inventory", what: "Stock and kits", href: base + "inventory.html" });
+    if (role === "admin") t.push({ name: "Team", what: "Accounts, roles and access requests", href: base + "users.html" });
     return t;
   }
 
@@ -215,7 +213,7 @@
     box.textContent = "";
     var role = me.user.role, staff = !!ROLE[role];
     var list = [];
-    if (staff && me.apps) list.push(["#tools", "Work Tools", "What your role opens"]);
+    if (staff && me.apps) list.push(["#tools", "The NAE app", "Home, and every section your role opens"]);
     if (!staff || courseCount) list.push(["#courses", "My Courses", courseCount ? courseCount + (courseCount === 1 ? " course" : " courses") : "What you have booked"]);
     if (!staff) {
       list.push([BASE + "/courses/", "Browse Courses", "Find your next course"]);
@@ -357,8 +355,8 @@
     var tl = $("[data-tools]");
     tl.textContent = "";
     tools.forEach(function (t) {
-      var a = el("a", { class: "dash-tile", href: t.href, target: "_blank", rel: "noopener" });
-      a.appendChild(el("strong", null, t.name + " \u2197"));
+      var a = el("a", { class: "dash-tile", href: t.href });
+      a.appendChild(el("strong", null, t.name));
       a.appendChild(el("span", null, t.what));
       tl.appendChild(a);
     });
