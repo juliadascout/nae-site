@@ -91,9 +91,10 @@ export async function handleTestPurchase(request, env, ctx, { catalogue, quote, 
   if (!ADDRESS.test(email)) return json({ error: "Enter the student's email address." }, 400);
   const studios = catalogue.studios || {};
   const locationId = typeof b.locationId === "string" && Object.hasOwn(studios, b.locationId) ? b.locationId : null;
-  /* A Black Friday workshop is tested the way it is sold (blackfriday.js). */
+  /* A prescheduled workshop is tested the way it is sold (blackfriday.js), but
+     also after its sale has closed, so staff can still check it. */
   const offerId = typeof b.offer === "string" && b.offer ? b.offer.slice(0, 40) : "";
-  const q = offerId ? offerQuote(catalogue, offerId, locationId, b.withKit === true)
+  const q = offerId ? offerQuote(catalogue, offerId, locationId, b.withKit === true, { ignoreEnd: true })
                     : quote(typeof b.courseId === "string" ? b.courseId : "", b.withKit === true);
   if (q.error) return json({ error: q.error === "Unknown course" ? "Choose a course." : q.error }, 400);
   const courseId = offerId ? q.courseId : b.courseId;
@@ -104,7 +105,7 @@ export async function handleTestPurchase(request, env, ctx, { catalogue, quote, 
     sessionId,
     paymentIntent: null,
     courseId,
-    courseName: offerId ? `${q.offer.title} (Black Friday workshop)` : q.course.name,
+    courseName: offerId ? `${q.offer.title} (Prescheduled workshop)` : q.course.name,
     offer: offerId || null,
     workshop: offerId ? { startsAt: q.startsAt, endsAt: q.endsAt, text: `${whenText(q.offer)}, ${q.studio}` } : null,
     withKit: q.items.length > 1,
@@ -136,7 +137,7 @@ export async function handleTestPurchase(request, env, ctx, { catalogue, quote, 
   if (sale.workshop) {
     try {
       await recordWorkshop(db, bookingConfig, { courseId, locationId, start: sale.workshop.startsAt, end: sale.workshop.endsAt,
-        email, name, note: `TEST Black Friday workshop (${offerId})` });
+        email, name, note: `TEST Prescheduled workshop (${offerId})` });
     } catch (e) { console.error("test workshop not booked:", e.message); }
   }
   tellEnrolment(env, ctx, enrolmentNotice(sale, catalogue, taxLabel));

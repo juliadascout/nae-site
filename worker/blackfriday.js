@@ -40,14 +40,14 @@ export function whenText(o) {
 export function offerQuote(catalogue, id, locationId, withKit, { now = Date.now(), ignoreEnd = false } = {}) {
   const o = findOffer(catalogue, id);
   if (!o) return { error: "Unknown offer" };
-  if (!ignoreEnd && !saleOpen(catalogue, now)) return { error: "The Black Friday sale has ended", status: 410 };
+  if (!ignoreEnd && !saleOpen(catalogue, now)) return { error: "This prescheduled workshop is no longer on sale", status: 410 };
   const c = (catalogue.courses || {})[o.courseId];
   if (!c) return { error: "Unknown course" };
   if (!(o.locations || []).includes(locationId)) return { error: "Choose Richmond Hill or St. Catharines" };
   const studio = ((catalogue.studios || {})[locationId] || {}).name || "";
   const label = `${o.title} workshop: ${whenText(o)}, ${studio}`;
   const items = [{
-    name: `Black Friday: ${label}`.slice(0, 127), quantity: "1", category: "DIGITAL_GOODS",
+    name: label.slice(0, 127), quantity: "1", category: "DIGITAL_GOODS",
     unit_amount: { currency_code: catalogue.currency, value: money(o.price) },
   }];
   if (withKit && o.kit !== false && c.hasKit && c.kitCost > 0) {

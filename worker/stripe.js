@@ -255,7 +255,7 @@ function saleFrom(s, catalogue) {
     sessionId: s.id,
     paymentIntent: typeof s.payment_intent === "string" ? s.payment_intent : (s.payment_intent && s.payment_intent.id) || null,
     courseId: md.course_id || "",
-    courseName: offer ? `${offer.title} (Black Friday workshop)` : (course.name || md.course_id || ""),
+    courseName: offer ? `${offer.title} (Prescheduled workshop)` : (course.name || md.course_id || ""),
     offer: offer ? offer.id : null,
     workshop: offer ? {
       startsAt: `${offer.date}T${offer.start}`, endsAt: `${offer.date}T${offer.end}`,
@@ -327,7 +327,7 @@ async function bookWorkshop(env, sale, bookingConfig) {
   try {
     await recordWorkshop(env.ENROLMENTS, bookingConfig, {
       courseId: sale.courseId, locationId: sale.locationId, start: sale.workshop.startsAt, end: sale.workshop.endsAt,
-      email: sale.payerEmail, name: sale.payerName, note: `Black Friday workshop (${sale.offer})`,
+      email: sale.payerEmail, name: sale.payerName, note: `Prescheduled workshop (${sale.offer})`,
     });
   } catch (e) {
     console.error("workshop paid but not booked:", sale.sessionId, e.message);
