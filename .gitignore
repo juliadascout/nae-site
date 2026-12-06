@@ -278,3 +278,8 @@ __marimo__/
 
 # Profile pages (content/people/<slug>.json): source, like media.json.
 !content/people/*.json
+
+# Dated classes (build.py page_classes, worker/booking.js timeslots): source,
+# and the Worker's copy, which the deploy imports without running the build.
+!content/classes.json
+!worker/classes.json

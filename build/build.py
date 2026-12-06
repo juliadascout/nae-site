@@ -1600,6 +1600,83 @@ def page_black_friday():
       </div>
       <script src="/blackfriday.js" defer></script>""")
 
+# ---------------------------------------------------------------- upcoming classes
+# Dated classes from content/classes.json (Kalleigh's schedule, Dec 2026): the
+# one list both this page and the booking timeslots read (worker/classes.json).
+# A class without a studio or times yet stays in the file but is not shown,
+# so nothing on the page is a guess. Kalleigh's promo prices are not shown:
+# checkout charges the catalogue price, and a page must never advertise a
+# price the checkout does not charge. Enrolling goes through the course's own
+# checkout; the student then picks this class from My courses, and NAE
+# confirms it once an instructor is approved for it.
+CLASSES = json.load(open(os.path.join(ROOT, "content", "classes.json"), encoding="utf-8"))
+_LOC_BY_ID = {l["id"]: l for l in LOCS}
+for _k in CLASSES["classes"]:
+    if _k["courseId"] not in _BY_ID:
+        raise SystemExit(f"classes.json: {_k['id']} names a course that is not in the catalogue: {_k['courseId']}")
+    if _k.get("studio") and _k["studio"] not in _LOC_BY_ID:
+        raise SystemExit(f"classes.json: {_k['id']} names a studio that is not in locations.json: {_k['studio']}")
+
+def class_ready(k):
+    """Shown and bookable only once it has a studio and both times."""
+    return bool(k.get("studio") and k.get("start") and k.get("end"))
+
+def upcoming_classes(today=None):
+    today = (today or datetime.date.today()).isoformat()
+    return sorted((k for k in CLASSES["classes"] if class_ready(k) and (k.get("endDate") or k["date"]) >= today),
+                  key=lambda k: (k["date"], k["start"]))
+
+def _class_when(k):
+    clock = lambda hm: f"{int(hm[:2]) % 12 or 12}:{hm[3:]} {'am' if int(hm[:2]) < 12 else 'pm'}"
+    d = datetime.date.fromisoformat(k["date"])
+    day = d.strftime("%A, %B ") + str(d.day)
+    if k.get("endDate"):
+        e = datetime.date.fromisoformat(k["endDate"])
+        day = d.strftime("%B ") + str(d.day) + " to " + (str(e.day) if e.month == d.month else e.strftime("%B ") + str(e.day))
+    return day, f"{clock(k['start'])} to {clock(k['end'])}"
+
+def page_classes():
+    cards = []
+    for k in upcoming_classes():
+        c = _BY_ID[k["courseId"]]
+        day, time = _class_when(k)
+        studio = _LOC_BY_ID[k["studio"]]["name"]
+        cards.append(f"""<article class="card bf-card" data-until="{E(k.get('endDate') or k['date'])}">
+        <p class="bf-date">{E(day)}</p>
+        <h2>{E(c['name'])}</h2>
+        <p class="bf-time">{E(time)} &middot; {E(studio)}</p>
+        <p class="bf-price"><b class="tnum">{money(c['price'])}</b> <span>+ HST</span></p>
+        <a class="btn btn-p" href="/courses/{E(c['slug'])}/">Enrol in this course</a>
+      </article>""")
+    listing = (f'<div class="bf-grid">{"".join(cards)}</div>' if cards else
+               '<div class="card"><p>No dated classes are open right now. New dates are added here as they are set.</p></div>')
+    return ("/classes/", f"Upcoming Classes | {SITE['short']}",
+      "Dated hands-on classes at NAE's studios: dates, times and studios, with online enrolment.",
+      f"""<div class="wrap pad">
+      <p class="eyebrow">Upcoming classes</p>
+      <h1>Upcoming Classes</h1>
+      <p class="lede">Dated classes in small groups. Enrol online, then choose your class date from My courses. We confirm your spot once your instructor is set.</p>
+      {listing}
+      <div class="card bf-code">
+        <h2>Don't see a date that works?</h2>
+        <p>Every course can also be booked on a date that suits you. Enrol, then ask for the dates you'd like from My courses.</p>
+        <a class="btn" href="/courses/">Browse Courses</a>
+      </div>
+      <p class="fine">Prices are per person, plus HST. Kits are optional and priced separately.
+        Questions? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p>
+      </div>
+      <script>(function(){{var t=new Date().toISOString().slice(0,10);
+      document.querySelectorAll('[data-until]').forEach(function(c){{if(c.getAttribute('data-until')<t)c.remove();}});}})();</script>""")
+
+def write_classes():
+    """The same list for the Worker, so a student can only pick a class this
+       page could show (worker/booking.js timeslots)."""
+    out = [{x: k.get(x) for x in ("id", "courseId", "studio", "date", "endDate", "start", "end")}
+           for k in CLASSES["classes"] if class_ready(k)]
+    with open(os.path.join(ROOT, "worker", "classes.json"), "w", encoding="utf-8") as f:
+        json.dump({"classes": out}, f, indent=1)
+    return len(out)
+
 # ---------------------------------------------------------------- booking (students)
 # Booking the sessions of a course the student has paid for (worker/booking.js,
 # worker/booking-engine.js). Reached from My courses; kept out of search.
@@ -2184,7 +2261,7 @@ def write_booking_config():
 
 # ---------------------------------------------------------------- build
 PAGES = [page_home(), page_courses(), page_locations(), page_areas(), page_contact(), page_team(),
-         page_account(), page_scholarship(), page_test_purchase(), page_book(), page_black_friday()]
+         page_account(), page_scholarship(), page_test_purchase(), page_book(), page_black_friday(), page_classes()]
 PAGES += [page_profile(x) for x in PEOPLE]
 PAGES += [page_location(l) for l in LOCS]
 PAGES += [page_course(c) for c in COURSES]
@@ -2739,6 +2816,7 @@ for a, b in sorted(MOVED.items()): print(f"    {a} -> {b}")
 
 print(f"checkout prices     : {write_checkout_prices()}")
 print(f"booking config      : {write_booking_config()} courses")
+print(f"classes             : {write_classes()} bookable dated classes")
 if over:
     print(f"course cap warnings : {len(over)} (build not blocked)")
     for c, why in over:
