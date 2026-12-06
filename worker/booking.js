@@ -6,7 +6,17 @@ import { findSlots, checkPlan, roomsFor, toMin, fromMin } from "./booking-engine
      GET  /api/booking/slots?course=&studio=&from=YYYY-MM-DD&days=14
      POST /api/booking/book     { course, studio, starts: ["YYYY-MM-DDTHH:MM", ...] }
      POST /api/booking/request  { course, studio, wishes: [{ date, time }], note }
+     GET  /api/booking/classes?course=   the course's upcoming dated classes
+     POST /api/booking/class    { course, classId }
      GET  /api/booking/mine     the signed-in student's sessions and requests
+
+   Every booking is a request (Julia, 6 Dec 2026). Picking open times, picking
+   a dated class (worker/classes.json, the list /classes/ shows) or asking for
+   other times all save a request. Instructors bid on it in the apps and an
+   administrator or staff account (sales@) approves one bid; only then is
+   anything booked (booking-admin.js bid, approveBid). Checkout is unchanged:
+   all of this happens after payment. A paid dated workshop (recordWorkshop)
+   is the one exception, booked at payment as before.
 
    The rules live in booking-engine.js and the config the build copies here
    from nae-data (booking-config.json). Bookings are kept in the
@@ -55,6 +65,21 @@ const SCHEMA = [
   "CREATE INDEX IF NOT EXISTS class_bookings_student ON class_bookings(student_email, course_id)",
   "CREATE INDEX IF NOT EXISTS class_bookings_instructor ON class_bookings(instructor_id, starts_at)",
   "CREATE INDEX IF NOT EXISTS class_bookings_status ON class_bookings(status, created_at)",
+  /* Instructors offering to teach a request: one bid per instructor per
+     request. status: open | chosen | passed (another bid was chosen, or the
+     request was declined or booked another way) | withdrawn. */
+  `CREATE TABLE IF NOT EXISTS class_bids (
+     id            TEXT PRIMARY KEY,
+     request_id    TEXT NOT NULL,
+     instructor_id TEXT NOT NULL,
+     note          TEXT,
+     status        TEXT NOT NULL,
+     created_at    TEXT NOT NULL,
+     decided_by    TEXT,
+     decided_at    TEXT,
+     UNIQUE (request_id, instructor_id)
+   )`,
+  "CREATE INDEX IF NOT EXISTS class_bids_request ON class_bids(request_id, status)",
 ];
 let ready = null;
 export async function ensureTable(db) {
@@ -92,6 +117,13 @@ export function torontoNow(date = new Date()) {
     hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).formatToParts(date).map((x) => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/* The dated classes a student can still pick for a course: ready (studio and
+   times) and not started yet. Same list as the /classes/ page. */
+export function openClasses(classes, courseId, now) {
+  return ((classes && classes.classes) || []).filter((k) => k.courseId === courseId && k.studio && k.start && k.end
+    && `${k.date}T${k.start}` > now);
 }
 
 async function whoIs(request, env) {
@@ -224,15 +256,16 @@ export async function handleBooking(request, env, url, config, opts = {}) {
     })) });
   }
 
+  /* Open times the engine offers, saved as a request with those times: an
+     instructor bids, an approver confirms (booking-admin.js approveBid). The
+     times must still be free now, so a request never asks for the impossible. */
   if (path === "book" && request.method === "POST") {
     if (already?.n) return fail(409, "You have already booked or requested sessions for this course. Contact us to change them.");
     const starts = Array.isArray(body.starts) ? body.starts.filter((s) => typeof s === "string").sort() : [];
     const problem = checkPlan(config, courseId, starts);
     if (problem) return fail(400, problem);
-    /* Each session must still be free, counting the ones chosen before it. */
     const live = await liveBookings(db);
-    const planId = crypto.randomUUID();
-    const rows = [];
+    const picked = [];
     for (let i = 0; i < starts.length; i++) {
       const day = starts[i].slice(0, 10);
       const offer = findSlots({ config, courseId, locationId: studio, from: day, days: 1, now,
@@ -240,19 +273,40 @@ export async function handleBooking(request, env, url, config, opts = {}) {
       if (!offer) return fail(409, `${starts[i].replace("T", " at ")} is no longer free. Choose another time, or request it.`);
       live.push({ id: `pending-${i}`, courseId, locationId: studio, room: offer.room, instructorId: offer.instructorId,
                   start: offer.start, end: offer.end, students: 1 });
-      rows.push({ ...offer, n: i + 1 });
+      picked.push({ date: offer.start.slice(0, 10), time: offer.start.slice(11), end: offer.end.slice(11) });
     }
+    const id = crypto.randomUUID();
     const at = new Date().toISOString();
-    await db.batch(rows.map((r) => db.prepare(
-      `INSERT INTO class_bookings (id, created_at, plan_id, course_id, location_id, room, instructor_id, starts_at, ends_at,
-         session_no, student_email, student_name, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'booked')`,
-    ).bind(crypto.randomUUID(), at, planId, courseId, studio, r.room, r.instructorId, r.start, r.end, r.n,
-           email, who.user.name || null)));
-    const sessions = rows.map((r) => ({ start: r.start, end: r.end, room: r.room,
-      instructor: ((config.instructors || {})[r.instructorId] || {}).name || "" }));
-    await tell(env, opts, { kind: "booked", name: who.user.name || "", email, course: course.name, studio: studioName(config, studio),
-      sessions, sentAt: at, site: (opts.catalogue && opts.catalogue.site) || "", seller: (opts.catalogue && opts.catalogue.seller) || null });
-    return json({ ok: true, planId, sessions });
+    await db.prepare(
+      `INSERT INTO class_bookings (id, created_at, plan_id, course_id, location_id, student_email, student_name,
+         status, wishes) VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?)`,
+    ).bind(id, at, id, courseId, studio, email, who.user.name || null, JSON.stringify(picked)).run();
+    await tell(env, opts, { kind: "requested", name: who.user.name || "", email, course: course.name, studio: studioName(config, studio),
+      wishes: picked, note: "", sentAt: at, site: (opts.catalogue && opts.catalogue.site) || "", seller: (opts.catalogue && opts.catalogue.seller) || null });
+    return json({ ok: true, requested: true, requestId: id });
+  }
+
+  if (path === "classes" && request.method === "GET") {
+    return json({ classes: openClasses(opts.classes, courseId, now).map((k) => ({
+      id: k.id, date: k.date, endDate: k.endDate || null, start: k.start, end: k.end,
+      studio: k.studio, studioName: studioName(config, k.studio) || k.studio })) });
+  }
+
+  /* A dated class: one request for that class's date, time and studio. */
+  if (path === "class" && request.method === "POST") {
+    if (already?.n) return fail(409, "You have already booked or requested sessions for this course. Contact us to change them.");
+    const k = openClasses(opts.classes, courseId, now).find((x) => x.id === body.classId);
+    if (!k) return fail(400, "That class is no longer open. Choose another date.");
+    const wish = [{ date: k.date, time: k.start, end: k.end, classId: k.id, ...(k.endDate ? { endDate: k.endDate } : {}) }];
+    const id = crypto.randomUUID();
+    const at = new Date().toISOString();
+    await db.prepare(
+      `INSERT INTO class_bookings (id, created_at, plan_id, course_id, location_id, student_email, student_name,
+         status, wishes) VALUES (?, ?, ?, ?, ?, ?, ?, 'requested', ?)`,
+    ).bind(id, at, id, courseId, k.studio, email, who.user.name || null, JSON.stringify(wish)).run();
+    await tell(env, opts, { kind: "requested", name: who.user.name || "", email, course: course.name, studio: studioName(config, k.studio),
+      wishes: wish, note: "", sentAt: at, site: (opts.catalogue && opts.catalogue.site) || "", seller: (opts.catalogue && opts.catalogue.seller) || null });
+    return json({ ok: true, requested: true, requestId: id });
   }
 
   if (path === "request" && request.method === "POST") {

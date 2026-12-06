@@ -1690,13 +1690,18 @@ def page_book():
       <div data-mine hidden><h2 class="sch-h">Your sessions</h2><ul class="dash-list" data-mine-list></ul>
         <p class="fine">Need to change a session? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p></div>
       <div data-pick hidden>
+        <div data-classes hidden><h2 class="sch-h">Upcoming classes</h2>
+          <p class="fine" style="margin:0 0 .6rem">Join a dated class for this course. Your spot is confirmed by email once your instructor is set.</p>
+          <ul class="dash-list" data-class-list></ul>
+          <h2 class="sch-h">Or choose your own times</h2></div>
         <label class="fld"><span>Studio</span><select id="bk-studio"></select></label>
         <div class="bk-nav"><button class="btn" type="button" data-prev>&larr; Earlier</button>
           <strong data-range></strong><button class="btn" type="button" data-next>Later &rarr;</button></div>
         <p class="fine" data-count></p>
         <div class="bk-days" data-days></div>
         <p class="fine" data-none hidden>No open times in these two weeks. Try later dates, or ask for a time below.</p>
-        <button class="btn btn-p sch-go" type="button" data-confirm disabled>Book these sessions</button>
+        <button class="btn btn-p sch-go" type="button" data-confirm disabled>Request these sessions</button>
+        <p class="fine">Every booking is confirmed by email once your instructor is set.</p>
         <h2 class="sch-h">Can't find a time that works?</h2>
         <p class="fine" style="margin:0 0 .6rem">Tell us when you'd like to come. We will check with the instructors and get back to you by email.</p>
         <form data-form="request" novalidate>

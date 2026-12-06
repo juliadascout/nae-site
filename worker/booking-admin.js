@@ -19,6 +19,13 @@ import { ensureTable, liveBookings, hoursOf, studioName, tell, torontoNow } from
    cancelled, declined). The stored record is what counts: an email that does
    not go never undoes a change, exactly as when a student books.
 
+   Bids (Julia, 6 Dec 2026): every booking is a request. An instructor bids
+   to teach it (bid, withdrawBid); an administrator or staff account picks one
+   (approveBid), which books it with that instructor. The other bidders' bids
+   are marked passed. Instructors may no longer approve (take) a request
+   themselves. Instructors' emails live in the apps, so the apps tell the
+   bidders; these functions answer with who was chosen and who was passed.
+
    Every function takes (c, args) with c = { env, config, catalogue, ctx } and
    answers a plain object: { ok: true, ... } or { error, status }. */
 
@@ -49,6 +56,33 @@ function view(config, b) {
     wishes: b.wishes ? JSON.parse(b.wishes) : null, note: b.note || "",
     decidedBy: b.decided_by || null, decidedAt: b.decided_at || null,
   };
+}
+
+/* The bids on these requests, by request id. An instructor (scope) sees only
+   their own bid; staff see every bid, with the instructor's name. */
+async function bidsFor(c, ids, scope) {
+  const out = {};
+  if (!ids.length) return out;
+  const { results } = await db(c).prepare(
+    `SELECT * FROM class_bids WHERE request_id IN (${ids.map(() => "?").join(",")}) ORDER BY created_at`,
+  ).bind(...ids).all();
+  for (const b of results || []) {
+    if (scope && b.instructor_id !== scope.instructorId) continue;
+    (out[b.request_id] = out[b.request_id] || []).push({ id: b.id, instructorId: b.instructor_id,
+      instructor: instructorName(c.config, b.instructor_id), note: b.note || "", status: b.status, createdAt: b.created_at });
+  }
+  return out;
+}
+
+/* Close every open bid on a request (it was booked or declined), except the
+   chosen one. Answers the instructor ids passed over. */
+async function passBids(c, requestId, { chosen = null, by, at }) {
+  const d = db(c);
+  const { results } = await d.prepare("SELECT id, instructor_id FROM class_bids WHERE request_id = ? AND status = 'open'").bind(requestId).all();
+  const passed = (results || []).filter((b) => b.id !== chosen);
+  if (passed.length) await d.batch(passed.map((b) => d.prepare(
+    "UPDATE class_bids SET status = 'passed', decided_by = ?, decided_at = ? WHERE id = ? AND status = 'open'").bind(by, at, b.id)));
+  return passed.map((b) => b.instructor_id);
 }
 
 /* The config with one instructor only, so the engine answers "is THIS
@@ -138,9 +172,11 @@ export async function queue(c, { scope = null, from, to } = {}) {
     `SELECT * FROM class_bookings WHERE status = 'booked' AND starts_at >= ? AND starts_at < ?
       ORDER BY starts_at, course_id, student_email`,
   ).bind(`${a}T00:00`, `${fromMin(toMin(z) + 1440).slice(0, 10)}T00:00`).all();
+  const open = (requests || []).filter((b) => inScope(scope, b));
+  const bids = await bidsFor(c, open.map((b) => b.id), scope);
   return {
     ok: true, from: a, to: z,
-    requests: (requests || []).filter((b) => inScope(scope, b)).map((b) => view(c.config, b)),
+    requests: open.map((b) => ({ ...view(c.config, b), bids: bids[b.id] || [] })),
     sessions: (sessions || []).filter((b) => inScope(scope, b)).map((b) => view(c.config, b)),
   };
 }
@@ -173,11 +209,11 @@ export async function slots(c, { courseId, locationId, from, days = 14, instruct
    the course's plan), at a studio, with an instructor (or the engine's
    pick). The request is kept, marked approved, as the record of who
    decided. */
-export async function approve(c, { id, starts, locationId, instructorId = null, scope = null, canOverride = false, actor = "" } = {}) {
+export async function approve(c, { id, starts, locationId, instructorId = null, scope = null, canOverride = false, actor = "", bidId = null } = {}) {
   const config = c.config;
+  if (scope) return no(403, "Bid on this class instead: an administrator or staff confirms it");
   const req = await rowById(c, id);
   if (!req || req.status !== "requested") return no(404, "That request isn't waiting any more");
-  if (!inScope(scope, req)) return no(403, "That is not one of your courses");
   const studio = (locationId || (req.location_id !== "any" ? req.location_id : "")) || "";
   if (!(config.studios || {})[studio]) return no(400, "Choose the studio");
   if (scope && !(scope.locationIds || []).includes(studio)) return no(403, "That is not one of your studios");
@@ -215,8 +251,9 @@ export async function approve(c, { id, starts, locationId, instructorId = null, 
            r.student_email, r.student_name, by, at)),
     d.prepare("UPDATE class_bookings SET status = 'approved', decided_by = ?, decided_at = ? WHERE id = ? AND status = 'requested'").bind(by, at, req.id),
   ]);
+  const passed = await passBids(c, req.id, { chosen: bidId, by, at });
   await email(c, "confirmed", rows);
-  return { ok: true, planId: req.id, sessions: rows.map((r) => view(config, { ...r, plan_id: req.id, status: "booked", created_at: at })), warnings };
+  return { ok: true, planId: req.id, passed, sessions: rows.map((r) => view(config, { ...r, plan_id: req.id, status: "booked", created_at: at })), warnings };
 }
 
 /* One student's session moves to another time (and optionally another
@@ -317,6 +354,98 @@ export async function decline(c, { id, reason = "", scope = null, actor = "" } =
        note = CASE WHEN ? = '' THEN note ELSE trim(coalesce(note,'') || ' [declined: ' || ? || ']') END
      WHERE id = ? AND status = 'requested'`,
   ).bind(text(actor, 254) || "staff", at, why, why, req.id).run();
+  const passed = await passBids(c, req.id, { by: text(actor, 254) || "staff", at });
   await email(c, "declined", [req], { reason: why, wishes: req.wishes ? JSON.parse(req.wishes) : [] });
-  return { ok: true };
+  return { ok: true, passed };
+}
+
+/* ------------------------------------------------------------ bids */
+
+const wishesOf = (req) => { try { return JSON.parse(req.wishes || "[]") || []; } catch (e) { return []; } };
+
+/* An instructor offers to teach a request: their courses and studios only.
+   Bidding again updates the note (and reopens a withdrawn bid). */
+export async function bid(c, { id, note = "", scope = null } = {}) {
+  if (!scope || !scope.instructorId) return no(403, "Only an instructor can bid");
+  const req = await rowById(c, id);
+  if (!req || req.status !== "requested") return no(404, "That request isn't waiting any more");
+  if (!inScope(scope, req)) return no(403, "That is not one of your courses");
+  const studios = req.location_id === "any" ? (scope.locationIds || []) : [req.location_id];
+  if (!studios.some((l) => teachersFor(c.config, req.course_id, l).includes(scope.instructorId))) {
+    return no(403, "You aren't set up to teach this course there");
+  }
+  await ensureTable(db(c));
+  const at = new Date().toISOString();
+  const words = text(note, 500);
+  const d = db(c);
+  const had = await d.prepare("SELECT id, status FROM class_bids WHERE request_id = ? AND instructor_id = ?").bind(req.id, scope.instructorId).first();
+  if (had && had.status !== "open" && had.status !== "withdrawn") return no(409, "This request has already been decided");
+  if (had) await d.prepare("UPDATE class_bids SET note = ?, status = 'open', created_at = ? WHERE id = ?").bind(words || null, at, had.id).run();
+  else await d.prepare("INSERT INTO class_bids (id, request_id, instructor_id, note, status, created_at) VALUES (?, ?, ?, ?, 'open', ?)")
+    .bind(crypto.randomUUID(), req.id, scope.instructorId, words || null, at).run();
+  return { ok: true, request: view(c.config, req), instructor: instructorName(c.config, scope.instructorId) };
+}
+
+export async function withdrawBid(c, { id, scope = null } = {}) {
+  if (!scope || !scope.instructorId) return no(403, "Only an instructor can withdraw a bid");
+  await ensureTable(db(c));
+  const r = await db(c).prepare("UPDATE class_bids SET status = 'withdrawn' WHERE request_id = ? AND instructor_id = ? AND status = 'open'")
+    .bind(id, scope.instructorId).run();
+  return r && (r.changes ?? r.meta?.changes) ? { ok: true } : no(404, "You have no open bid on that request");
+}
+
+/* An administrator or staff account picks a bid: the request is booked with
+   that instructor. Open times go through approve() (the engine's checks); a
+   dated class is booked as its one session, joining any students already in
+   it, and refused only if the instructor is teaching something else then. */
+export async function approveBid(c, { id, bidId, scope = null, canOverride = false, actor = "" } = {}) {
+  if (scope) return no(403, "An administrator or staff confirms bids");
+  const req = await rowById(c, id);
+  if (!req || req.status !== "requested") return no(404, "That request isn't waiting any more");
+  await ensureTable(db(c));
+  const b = await db(c).prepare("SELECT * FROM class_bids WHERE id = ? AND request_id = ?").bind(String(bidId || ""), req.id).first();
+  if (!b || b.status !== "open") return no(404, "That bid isn't open any more");
+  const wishes = wishesOf(req);
+  const k = wishes[0] && wishes[0].classId ? wishes[0] : null;
+  let r;
+  if (!k) {
+    r = await approve(c, { id: req.id, starts: wishes.map((w) => `${w.date}T${w.time}`), locationId: req.location_id,
+      instructorId: b.instructor_id, canOverride, actor, bidId: b.id });
+  } else {
+    const config = c.config;
+    const start = `${k.date}T${k.time}`, end = `${k.endDate || k.date}T${k.end}`;
+    if (!MOMENT.test(start) || !MOMENT.test(end)) return no(400, "That class has no times");
+    const warnings = [];
+    const busy = (await liveBookings(db(c))).some((x) => x.instructorId === b.instructor_id && x.start < end && start < x.end
+      && !(x.courseId === req.course_id && x.locationId === req.location_id && x.start === start && x.end === end));
+    if (busy) {
+      if (!canOverride) return no(409, `${instructorName(config, b.instructor_id)} is teaching something else then`);
+      warnings.push(`${instructorName(config, b.instructor_id)} was booked over another class`);
+    }
+    const same = await db(c).prepare(
+      "SELECT room, instructor_id FROM class_bookings WHERE status = 'booked' AND course_id = ? AND location_id = ? AND starts_at = ? AND ends_at = ? LIMIT 1",
+    ).bind(req.course_id, req.location_id, start, end).first();
+    if (same && same.instructor_id && same.instructor_id !== b.instructor_id) {
+      warnings.push(`Other students in this class are with ${instructorName(config, same.instructor_id)}`);
+    }
+    const room = same ? same.room : (((config.studios || {})[req.location_id] && roomsFor(config, req.course_id, req.location_id)[0]) || {}).room || null;
+    const at = new Date().toISOString();
+    const by = text(actor, 254) || "staff";
+    const row = { id: crypto.randomUUID(), course_id: req.course_id, location_id: req.location_id, room, instructor_id: b.instructor_id,
+      starts_at: start, ends_at: end, session_no: 1, student_email: req.student_email, student_name: req.student_name };
+    const d = db(c);
+    await d.batch([
+      d.prepare(`INSERT INTO class_bookings (id, created_at, plan_id, course_id, location_id, room, instructor_id, starts_at, ends_at,
+         session_no, student_email, student_name, status, decided_by, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'booked', ?, ?)`)
+        .bind(row.id, at, req.id, row.course_id, row.location_id, row.room, row.instructor_id, start, end, row.student_email, row.student_name, by, at),
+      d.prepare("UPDATE class_bookings SET status = 'approved', decided_by = ?, decided_at = ? WHERE id = ? AND status = 'requested'").bind(by, at, req.id),
+    ]);
+    const passed = await passBids(c, req.id, { chosen: b.id, by, at });
+    await email(c, "confirmed", [row]);
+    r = { ok: true, planId: req.id, passed, sessions: [view(config, { ...row, plan_id: req.id, status: "booked", created_at: at })], warnings };
+  }
+  if (r.error) return r;
+  const at = new Date().toISOString();
+  await db(c).prepare("UPDATE class_bids SET status = 'chosen', decided_by = ?, decided_at = ? WHERE id = ?").bind(text(actor, 254) || "staff", at, b.id).run();
+  return { ...r, chosen: { instructorId: b.instructor_id, name: instructorName(c.config, b.instructor_id) } };
 }

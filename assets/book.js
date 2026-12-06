@@ -1,6 +1,7 @@
 /* Booking course sessions (/account/book/?course=, worker/booking.js).
-   The student picks one time per day until they have the course's number of
-   sessions, then books them together; or asks for times that are not shown. */
+   The student joins a dated class, or picks one time per day until they have
+   the course's number of sessions, or asks for times that are not shown.
+   Each is a request: NAE confirms it once an instructor is approved for it. */
 (function () {
   var root = document.getElementById("book");
   if (!root) return;
@@ -46,7 +47,9 @@
     list.forEach(function (b) {
       var li = el("li");
       if (b.status === "requested") {
-        var w = (b.wishes || []).map(function (x) { return dayName(x.date) + " at " + clock("0000-00-00T" + x.time); }).join("; ");
+        var w = (b.wishes || []).map(function (x) {
+          return dayName(x.date) + (x.endDate ? " to " + dayName(x.endDate) : "") + " at " + clock("0000-00-00T" + x.time);
+        }).join("; ");
         li.appendChild(el("strong", null, "Requested"));
         li.appendChild(document.createTextNode(" " + w + ". We will email you once an instructor is confirmed."));
       } else {
@@ -60,7 +63,7 @@
 
   function count() {
     var n = Object.keys(picks).length;
-    q("[data-count]").textContent = "Chosen: " + n + " of " + plan.sessions + (n < plan.sessions ? ". Pick one time per day." : ". Ready to book.");
+    q("[data-count]").textContent = "Chosen: " + n + " of " + plan.sessions + (n < plan.sessions ? ". Pick one time per day." : ". Ready to send.");
     q("[data-confirm]").disabled = n !== plan.sessions;
   }
 
@@ -111,6 +114,32 @@
       .catch(function () { say("Could not reach the website just now."); });
   }
 
+  function loadClasses() {
+    api("classes?course=" + encodeURIComponent(courseId)).then(function (r) {
+      var list = (r.ok && r.j.classes) || [], ul = q("[data-class-list]");
+      ul.innerHTML = "";
+      q("[data-classes]").hidden = !list.length;
+      list.forEach(function (k) {
+        var li = el("li");
+        li.appendChild(el("strong", null, dayName(k.date) + (k.endDate ? " to " + dayName(k.endDate) : "")));
+        li.appendChild(document.createTextNode(" " + clock("0000-00-00T" + k.start) + " to " + clock("0000-00-00T" + k.end) + " · " + k.studioName + " "));
+        var b = el("button", { type: "button", class: "btn" }, "Choose this class");
+        b.addEventListener("click", function () {
+          b.disabled = true; say("Sending…", "info");
+          api("class", { course: courseId, classId: k.id }).then(function (x) {
+            if (!x.ok) { b.disabled = false; return say(x.j.error || "That did not work."); }
+            pick.hidden = true;
+            if (typeof window.gtag === "function") window.gtag("event", "book_sessions", { course_id: courseId });
+            say("Thank you. We have your request for this class and will email you once your instructor is confirmed.", "done");
+            return api("mine").then(function (m) { showMine((m.j.bookings || []).filter(function (y) { return y.course_id === courseId; })); });
+          }).catch(function () { b.disabled = false; say("Could not reach the website just now."); });
+        });
+        li.appendChild(b);
+        ul.appendChild(li);
+      });
+    });
+  }
+
   function start() {
     if (!courseId) return say("Open this page from My courses.");
     Promise.all([api("options?course=" + encodeURIComponent(courseId)), api("mine")]).then(function (rs) {
@@ -129,6 +158,7 @@
       studios.forEach(function (s) { studioSel.appendChild(el("option", { value: s.id }, s.name + (s.bookable ? "" : " (by request)"))); });
       from = addDays(iso(new Date()), 1);
       pick.hidden = false;
+      loadClasses();
       loadSlots();
     }).catch(function () { say("Could not reach the website just now."); });
   }
@@ -141,7 +171,7 @@
   q("[data-next]").addEventListener("click", function () { from = addDays(from, WINDOW); loadSlots(); });
 
   q("[data-confirm]").addEventListener("click", function () {
-    var b = this; b.disabled = true; say("Booking…", "info");
+    var b = this; b.disabled = true; say("Sending…", "info");
     var starts = Object.keys(picks).sort().map(function (k) { return picks[k]; });
     api("book", { course: courseId, studio: studioSel.value, starts: starts }).then(function (r) {
       if (!r.ok) { b.disabled = false; return say(r.j.error || "That did not work."); }
@@ -149,7 +179,7 @@
       /* Counted, never identified: the course and how many sessions. */
       if (typeof window.gtag === "function") window.gtag("event", "book_sessions", { course_id: courseId, sessions: starts.length });
       if (typeof window.naeMeta === "function") window.naeMeta("book_sessions", { course_id: courseId });
-      say("Booked. Your sessions are listed below, and a confirmation is on its way to your email.", "done");
+      say("Thank you. We have your times and will email you once your instructor is confirmed.", "done");
       return api("mine").then(function (m) { showMine((m.j.bookings || []).filter(function (x) { return x.course_id === courseId; })); });
     }).catch(function () { b.disabled = false; say("Could not reach the website just now."); });
   });
