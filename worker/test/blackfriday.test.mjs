@@ -20,6 +20,10 @@ const { default: worker } = await import('../index.js');
 const { offerQuote, saleOpen, whenText } = await import('../blackfriday.js');
 const prices = JSON.parse(readFileSync(new URL('../prices.json', import.meta.url), 'utf8'));
 
+/* The clock is pinned to a day the sale was open (it ran to December 2), so these tests say the same thing on any
+   day they are run. Left on the real clock they began failing the moment
+   the dates passed, though nothing in the code had changed. */
+Date.now = () => Date.parse('2026-12-01T12:00:00-05:00');
 let pass = 0, fail = 0;
 const check = (n, c, d = '') => { c ? (pass++, console.log(`  PASS  ${n}`)) : (fail++, console.log(`  FAIL  ${n}${d ? '  [' + String(d).slice(0, 260) + ']' : ''}`)); };
 
@@ -55,7 +59,7 @@ const lastSession = () => calls.filter((c) => c.url.endsWith('/v1/checkout/sessi
 /* ------------------------------------------------------------- the offers */
 check('every offer is a real course, at both studios', bf.offers.length === 5
   && bf.offers.every((o) => prices.courses[o.courseId] && o.locations.join() === 'loc-rch,loc-stc'));
-check('the sale is open now and closes after December 2 (Toronto)', saleOpen(prices) && bf.ends === '2026-12-03T05:00:00Z'
+check('the sale is open (pinned clock) and closes after December 2 (Toronto)', saleOpen(prices) && bf.ends === '2026-12-03T05:00:00Z'
   && saleOpen(prices, Date.parse('2026-12-02T23:59:00-05:00')) && !saleOpen(prices, Date.parse('2026-12-03T00:00:00-05:00')));
 check('the workshop reads as it will be held', whenText(offer) === 'Tuesday, December 8, 10:00 am to 2:00 pm', whenText(offer));
 let q = offerQuote(prices, 'bf-sugaring', 'loc-stc', false);

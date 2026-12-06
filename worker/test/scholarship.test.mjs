@@ -5,6 +5,10 @@
 import { makeDb, SCHEMA } from './d1-shim.mjs';
 import { handleScholarship, SCHOLARSHIP_PATH, isOpen, SCHOLARSHIP } from '../scholarship.js';
 
+/* The clock is pinned to a day applications were open (they closed November 30), so these tests say the same thing on any
+   day they are run. Left on the real clock they began failing the moment
+   the dates passed, though nothing in the code had changed. */
+Date.now = () => Date.parse('2026-11-20T12:00:00-05:00');
 let pass = 0, fail = 0;
 const check = (n, c, d = '') => { c ? (pass++, console.log(`  PASS  ${n}`)) : (fail++, console.log(`  FAIL  ${n}${d ? '  [' + String(d).slice(0, 300) + ']' : ''}`)); };
 
@@ -148,7 +152,7 @@ r = await apply({ ...GOOD, email: 'p9@inbox.example.ca' });
 check('three applications an hour from one address', r.status === 429 && (await rows()).length === 3);
 
 /* -------------------------------------------------------- closing and email */
-check('open now, closed after Nov 30 in Ontario', isOpen(Date.parse('2026-11-30T23:59:00-05:00')) && !isOpen(Date.parse('2026-12-01T00:00:01-05:00')));
+check('open before, closed after Nov 30 in Ontario', isOpen(Date.parse('2026-11-30T23:59:00-05:00')) && !isOpen(Date.parse('2026-12-01T00:00:01-05:00')));
 fresh({ notify: { async scholarship() { throw new Error('mail down'); } } });
 r = await apply(GOOD); await Promise.all(waits);
 check('email failing never fails the application', r.status === 200 && (await rows()).length === 1);
