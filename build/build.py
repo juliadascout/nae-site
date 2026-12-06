@@ -1497,7 +1497,7 @@ def page_test_purchase():
           {fld("Student name", "tp-name", "text", "off", ' value="Jules TEST" maxlength="120"')}
           <label class="fld"><span>Course</span><select id="tp-course" required><option value="">Choose a course</option>{courses}</select></label>
           <label class="fld"><span>Studio</span><select id="tp-studio"><option value="">Not chosen</option>{studios}</select></label>
-          <label class="fld"><span>Or a Black Friday workshop (needs a studio)</span><select id="tp-offer"><option value="">No</option>{bf_opts}</select></label>
+          <label class="fld"><span>Or a prescheduled workshop (needs a studio)</span><select id="tp-offer"><option value="">No</option>{bf_opts}</select></label>
         </div>
         <label class="agree"><input type="checkbox" id="tp-kit"><span>With the kit (if the course has one)</span></label>
         <button class="btn btn-p" type="submit">Make a test purchase</button>
@@ -2115,7 +2115,7 @@ def page_account():
             <p class="dash-gift-h">Your welcome gift</p>
             <p><strong data-gift-amount></strong> off your first course of <span data-gift-min></span> or more, until <span data-gift-until></span>.</p>
             <p class="dash-gift-code"><code data-gift-code></code> <button class="btn" type="button" data-gift-copy>Copy</button></p>
-            <p class="fine" style="margin:.3rem 0 0">Enter it at checkout. One use; not valid on Black Friday workshops.</p>
+            <p class="fine" style="margin:.3rem 0 0">Enter it at checkout. One use; not valid on prescheduled workshops.</p>
           </div>
           <div class="dash-tiles" data-tiles></div>
         </section>

@@ -37,7 +37,7 @@ import { whoIs } from "./welcome.js";
 
 export const SECOND_COURSE = { percent: 20 };
 export const MULTI_SOURCE = "checkout-multi";
-const WORKSHOP = /\(Black Friday workshop\)\s*$/;
+const WORKSHOP = /\((?:Black Friday|Prescheduled) workshop\)\s*$/;
 const r2 = (n) => Math.round(n * 100) / 100;
 
 /* What this address has bought, and the credit still owed to it. */

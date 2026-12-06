@@ -66,6 +66,20 @@ check('...it returns the page the student lands on', j.landing === `/courses/${c
 const back = await (await worker.fetch(new Request('https://beautycourse.ca/api/checkout/session?id=' + j.sessionId), env, ctx)).json();
 check('that page reads it as paid, from our record, flagged as a test', back.paid === true && back.simulated === true && back.total === row.total.toFixed(2) && stripeCalls === 0, JSON.stringify(back));
 
+/* A prescheduled workshop can still be tested after its sale closed (staff
+   check the post-payment flow before the workshop runs). */
+{
+  const realNow = Date.now;
+  Date.now = () => Date.parse('2026-12-06T15:00:00Z');
+  const r = await call({ ...BODY, courseId: undefined, offer: 'bf-microderm', withKit: false, locationId: 'loc-stc' });
+  const w = await r.json();
+  await Promise.all(waits); waits = [];
+  Date.now = realNow;
+  const e = await env.ENROLMENTS.prepare('SELECT * FROM enrolments WHERE stripe_session_id = ?').bind(w.sessionId || '').first();
+  check('a prescheduled workshop can be test-purchased after its sale ended', r.status === 200 && w.ok && e?.course_name === 'Microdermabrasion (Prescheduled workshop)', JSON.stringify(w) + ' ' + e?.course_name);
+  await env.ENROLMENTS.prepare('DELETE FROM enrolments WHERE stripe_session_id = ?').bind(w.sessionId || '').run();
+}
+
 check('an unknown course is refused', (await call({ ...BODY, courseId: 'crs-nope' })).status === 400);
 check('a bad address is refused', (await call({ ...BODY, email: 'nope' })).status === 400);
 

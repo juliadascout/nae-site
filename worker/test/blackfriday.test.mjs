@@ -85,7 +85,7 @@ const realNow = Date.now;
 Date.now = () => Date.parse('2026-12-03T06:00:00Z');
 res = await post('/api/checkout/session', { offer: 'bf-sugaring', locationId: 'loc-rch' });
 body = await res.json();
-check('after the sale, a workshop cannot be bought', res.status === 410 && /ended/.test(body.error), JSON.stringify(body));
+check('after the sale, a workshop cannot be bought', res.status === 410 && /no longer on sale/.test(body.error), JSON.stringify(body));
 res = await req('/black-friday/');
 check('...and the page sends people to the courses', res.status === 302 && res.headers.get('location') === 'https://beautycourse.ca/courses/');
 res = await req('/black-friday/?paid=cs_test_X');
@@ -112,12 +112,12 @@ await Promise.all(waits);
 console.error = keep;
 check('the webhook takes a paid workshop', res.status === 200);
 const row = await env.ENROLMENTS.prepare('SELECT * FROM enrolments WHERE stripe_session_id = ?').bind(session.id).first();
-check('...recorded as the workshop, not the full course', row?.course_name === 'Basic Body Sugaring (Black Friday workshop)' && row?.stage === 'paid', JSON.stringify(row));
+check('...recorded as the workshop, not the full course', row?.course_name === 'Basic Body Sugaring (Prescheduled workshop)' && row?.stage === 'paid', JSON.stringify(row));
 const seat = await env.ENROLMENTS.prepare('SELECT * FROM class_bookings WHERE student_email = ?').bind('riley@inbox.example.ca').first();
 check('...the student is booked into the dated session', seat?.starts_at === '2026-12-08T10:00' && seat?.ends_at === '2026-12-08T14:00'
   && seat?.location_id === 'loc-stc' && seat?.status === 'booked' && seat?.instructor_id === null, JSON.stringify(seat));
 check('...in a room that can hold it', !!seat?.room, seat?.room);
-check('...the confirmation names the workshop and when it is', told[0]?.course === 'Basic Body Sugaring (Black Friday workshop)'
+check('...the confirmation names the workshop and when it is', told[0]?.course === 'Basic Body Sugaring (Prescheduled workshop)'
   && told[0]?.workshop === 'Tuesday, December 8, 10:00 am to 2:00 pm, St. Catharines', JSON.stringify(told[0]));
 check('...and no false price alarm', !logs.some((l) => /price list says/.test(l)), logs.join(' | '));
 await req('/api/stripe/webhook', signed({ id: 'evt_bf2', type: 'checkout.session.completed', data: { object: session } }));
