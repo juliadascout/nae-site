@@ -173,7 +173,10 @@
   function toolsFor(role, apps) {
     if (!apps || !ROLE[role]) return [];
     var base = apps.replace(/\/?$/, "/");
-    var t = [{ name: "Hours & invoices", what: "Log your hours and see your invoices", href: base }];
+    var t = [
+      { name: "Students", what: role === "instructor" ? "Your classes, and open classes to bid on" : "Students, bookings and class requests", href: base + "students.html" },
+      { name: "Hours & invoices", what: "Log your hours and see your invoices", href: base }
+    ];
     if (role === "staff" || role === "admin") {
       t.push({ name: "Contacts", what: "Leads, students and follow-ups", href: base + "crm.html" });
       t.push({ name: "Inventory", what: "Stock and kits", href: base + "inventory.html" });
