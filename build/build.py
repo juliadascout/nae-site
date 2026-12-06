@@ -554,7 +554,7 @@ def shell(title, desc, path, body, canonical=None):
 <meta property="og:image" content="{SITE['url']}/brand/nae-og-share-1200x630.png">
 <meta name="twitter:card" content="summary_large_image">{robots}{guard}{ga_tag()}{gtm_tag()}{meta_tag()}
 </head><body>
-{gtm_noscript()}{bf_banner(path)}<header class="hdr"><div class="wrap">
+{gtm_noscript()}{promo_banner(path)}<header class="hdr"><div class="wrap">
   <a class="brand" href="/"><picture>
     <source srcset="/brand/nae-wordmark-white.png" media="(prefers-color-scheme:dark)">
     <img src="/brand/nae-wordmark-black.png" alt="NAE" width="128" height="46" decoding="async"></picture><span>Ontario</span></a>
@@ -1522,8 +1522,9 @@ def page_test_purchase():
 # ---------------------------------------------------------------- Black Friday 2026
 # Five dated workshops at a fixed price (content/black-friday.json; Kalleigh
 # 23 Nov, Vagisha 24 Nov). Temporary: the Worker sends /black-friday/ to the
-# courses page once the sale ends (worker/blackfriday.js), and the banner
-# hides itself then too.
+# courses page once the sale ends (worker/blackfriday.js). The site-wide bar
+# is the promo bar now (promo_banner); the page stays for the paid-workshop
+# confirmations until the last workshop on December 15.
 BF = json.load(open(os.path.join(ROOT, "content", "black-friday.json"), encoding="utf-8"))
 _BY_ID = {c["id"]: c for c in COURSES}
 for _o in BF["offers"]:
@@ -1553,14 +1554,46 @@ def _bf_range():
     tail = str(b.day) if a.month == b.month else b.strftime("%B ") + str(b.day)
     return a.strftime("%B ") + str(a.day) + " to " + tail
 
-def bf_banner(path):
-    if path == "/black-friday/" or path.startswith("/account/"):
+# ---------------------------------------------------------------- promo bar
+# The bar above the header (replaced the Black Friday bar, Dec 2026). People who
+# reach the site from an ad want to know two things: is this a real school, and
+# how do I sign up. So the lines alternate between the two, and every number or
+# name in them comes from the catalogue, never typed in, so they cannot drift
+# from the rest of the site. One line shows at a time and the next one fades in
+# every 10 seconds; it stops on hover or focus, has a pause button (WCAG 2.2.2),
+# and does not move at all for people who ask for reduced motion.
+def promo_lines():
+    studios = and_list(l["name"] for l in OPEN)
+    return [
+        (f"{len(OPEN)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
+        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", "/courses/"),
+        ("Every course finishes with a certificate of completion. Kits are always optional.", "See the courses", "/courses/"),
+        ("Taking two courses? 20% comes off your course fees.", "Pick your courses", "/courses/"),
+        ("Taught by instructors who work in their subject every day.", "Meet the team", "/our-team/"),
+        (f"Not sure which course fits? Talk to us: {SITE['phone']}.", "Book a call", SITE["booking"]),
+    ]
+
+def promo_banner(path):
+    if path.startswith("/account/"):
         return ""
-    return (f'<div class="bfbar" data-until="{E(BF["ends"])}"><div class="wrap">'
-            f'<strong>Black Friday:</strong> hands-on workshops, up to 50% off, {_bf_range()}. '
-            f'<a href="/black-friday/">See the workshops</a></div></div>'
-            '<script>(function(){var b=document.currentScript.previousElementSibling;'
-            'if(b&&Date.now()>Date.parse(b.getAttribute("data-until")))b.remove();})();</script>\n')
+    items = "".join(
+        f'<p class="promo-i"{"" if i == 0 else " hidden"}>{text} '
+        f'<a href="{E(href)}"{" rel=\"noopener\"" if href.startswith("http") else ""}>{E(cta)}</a></p>'
+        for i, (text, cta, href) in enumerate(promo_lines()))
+    return (f'<div class="promo" role="region" aria-label="News from NAE"><div class="wrap">'
+            f'<div class="promo-t" aria-live="off">{items}</div>'
+            f'<button class="promo-p" type="button" aria-label="Pause messages" aria-pressed="false">&#10074;&#10074;</button>'
+            f'</div></div>'
+            '<script>(function(){var b=document.currentScript.previousElementSibling,'
+            'it=b.querySelectorAll(".promo-i"),btn=b.querySelector(".promo-p"),n=0,held=false,off=false;'
+            'if(it.length<2||matchMedia("(prefers-reduced-motion: reduce)").matches){btn.remove();return;}'
+            'function go(){if(held||off||document.hidden)return;it[n].hidden=true;n=(n+1)%it.length;it[n].hidden=false;}'
+            'setInterval(go,10000);'
+            'b.addEventListener("mouseenter",function(){held=true});b.addEventListener("mouseleave",function(){held=false});'
+            'b.addEventListener("focusin",function(){held=true});b.addEventListener("focusout",function(){held=false});'
+            'btn.addEventListener("click",function(){off=!off;btn.setAttribute("aria-pressed",off);'
+            'btn.setAttribute("aria-label",off?"Play messages":"Pause messages");btn.innerHTML=off?"&#9654;":"&#10074;&#10074;";});'
+            '})();</script>\n')
 
 def page_black_friday():
     studios = "".join(f'<option value="{E(l["id"])}">{E(l["name"])}</option>' for l in BF_LOCS)
