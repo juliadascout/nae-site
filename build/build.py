@@ -1559,6 +1559,66 @@ def _bf_range():
     tail = str(b.day) if a.month == b.month else b.strftime("%B ") + str(b.day)
     return a.strftime("%B ") + str(a.day) + " to " + tail
 
+# ---------------------------------------------------------------- 12 days of Christmas
+# The two deals of Kalleigh's 12 days that are not dated workshops
+# (content/holiday.json): Day 1, an amount off every course, and Day 12, a set
+# price for one course. Copied into worker/prices.json (worker/holiday.js
+# charges it). A deal price must be below the course's regular price, since
+# the page compares the two (Competition Act: a sale price against the
+# ordinary price), and is never shown as "$X off $Y" with a Y the site doesn't charge.
+HOLIDAY = json.load(open(os.path.join(ROOT, "content", "holiday.json"), encoding="utf-8"))
+for _d in HOLIDAY["deals"]:
+    if _d.get("courseId"):
+        _c = _BY_ID.get(_d["courseId"])
+        if not _c:
+            raise SystemExit(f"holiday.json: {_d['id']} names a course that is not in the catalogue: {_d['courseId']}")
+        if not 0 < _d["price"] < _c["price"]:
+            raise SystemExit(f"holiday.json: {_d['id']} price {_d['price']} is not below {_c['name']}'s regular {_c['price']}")
+    elif not _d.get("off", 0) > 0:
+        raise SystemExit(f"holiday.json: {_d['id']} needs either courseId and price, or off")
+
+def holiday_live(now=None):
+    """Deals not over yet (the page and banner also hide them by the clock)."""
+    now = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return [d for d in HOLIDAY["deals"] if d["ends"] > now]
+
+def holiday_lines():
+    out = []
+    for d in holiday_live():
+        if d.get("courseId"):
+            c = _BY_ID[d["courseId"]]
+            text = (f"12 days of Christmas, Day {d['day']}: {c['name']} for {money(d['price'])} "
+                    f"(regular {money(c['price'])}), until {d['endsText']}.")
+            href, cta = f"/courses/{c['slug']}/", "Enrol now"
+        else:
+            text = f"12 days of Christmas, Day {d['day']}: {money(d['off'])} off every course, until {d['endsText']}."
+            href, cta = "/courses/", "Browse courses"
+        out.append((text, cta, href, d["starts"], d["ends"]))
+    return out
+
+def holiday_block():
+    """The undated deals at the top of /classes/, beside the dated workshops."""
+    cards = []
+    for d in holiday_live():
+        if d.get("courseId"):
+            c = _BY_ID[d["courseId"]]
+            body = (f'<h2>{E(c["name"])}</h2><p class="bf-price"><b class="tnum">{money(d["price"])}</b> <span>+ HST</span></p>'
+                    f'<p class="bf-was">Regular {money(c["price"])}</p>'
+                    f'<a class="btn btn-p" href="/courses/{E(c["slug"])}/">Enrol now</a>')
+        else:
+            body = (f'<h2>{money(d["off"])} off every course</h2>'
+                    f'<p class="bf-was">Taken off the course fee at checkout. Kits are priced as usual.</p>'
+                    f'<a class="btn btn-p" href="/courses/">Browse courses</a>')
+        cards.append(f'<article class="card bf-card" data-from="{E(d["starts"])}" data-to="{E(d["ends"])}">'
+                     f'<p class="bf-date">Day {d["day"]} &middot; until {E(d["endsText"])}</p>{body}'
+                     f'<p class="bf-time">{E(d.get("where", ""))}</p></article>')
+    if not cards:
+        return ""
+    return (f'<h2 class="sch-h">12 days of Christmas</h2><div class="bf-grid" data-xmas>{"".join(cards)}</div>'
+            '<script>(function(){var n=new Date().toISOString();document.querySelectorAll("[data-xmas] [data-to]").forEach('
+            'function(c){if(c.getAttribute("data-to")<=n||c.getAttribute("data-from")>n)c.remove();});})();</script>'
+            '<h2 class="sch-h">Prescheduled workshops</h2>')
+
 # ---------------------------------------------------------------- promo bar
 # The bar above the header (replaced the Black Friday bar, Dec 2026). People who
 # reach the site from an ad want to know two things: is this a real school, and
@@ -1588,16 +1648,23 @@ def promo_lines():
 def promo_banner(path):
     if path.startswith("/account/"):
         return ""
+    # 12 days of Christmas lines go first, each only inside its own window
+    # (the script drops the rest before showing anything).
+    lines = [l + ("", "") for l in promo_lines()]
+    lines = holiday_lines() + lines
     items = "".join(
-        f'<p class="promo-i"{"" if i == 0 else " hidden"}>{text} '
+        f'<p class="promo-i"{"" if i == 0 else " hidden"}'
+        + (f' data-from="{E(a)}" data-to="{E(b)}"' if a else "") + f'>{text} '
         f'<a href="{E(href)}"{" rel=\"noopener\"" if href.startswith("http") else ""}>{E(cta)}</a></p>'
-        for i, (text, cta, href) in enumerate(promo_lines()))
+        for i, (text, cta, href, a, b) in enumerate(lines))
     return (f'<div class="promo" role="region" aria-label="News from NAE"><div class="wrap">'
             f'<div class="promo-t" aria-live="off">{items}</div>'
             f'<button class="promo-p" type="button" aria-label="Pause messages" aria-pressed="false">&#10074;&#10074;</button>'
             f'</div></div>'
-            '<script>(function(){var b=document.currentScript.previousElementSibling,'
-            'it=b.querySelectorAll(".promo-i"),btn=b.querySelector(".promo-p"),n=0,held=false,off=false;'
+            '<script>(function(){var b=document.currentScript.previousElementSibling,now=new Date().toISOString();'
+            'b.querySelectorAll(".promo-i[data-to]").forEach(function(p){if(p.getAttribute("data-to")<=now||p.getAttribute("data-from")>now)p.remove();});'
+            'var it=b.querySelectorAll(".promo-i"),btn=b.querySelector(".promo-p"),n=0,held=false,off=false;'
+            'it.forEach(function(p,i){p.hidden=i>0;});'
             'if(it.length<2||matchMedia("(prefers-reduced-motion: reduce)").matches){btn.remove();return;}'
             'function go(){if(held||off||document.hidden)return;it[n].hidden=true;n=(n+1)%it.length;it[n].hidden=false;}'
             'setInterval(go,10000);'
@@ -1720,6 +1787,7 @@ def page_classes():
       <h1>Upcoming Classes</h1>
       <p class="lede">Hands-on prescheduled workshops in small groups. Pick your workshop, pay online, and your spot is booked.</p>
       <p class="co-msg" data-msg hidden></p>
+      {holiday_block()}
       {listing}
       <div class="card bf-code">
         <h2>Don't see a date that works?</h2>
@@ -2338,7 +2406,10 @@ def write_checkout_prices():
                        | {"locations": BF["locations"], "kit": o.get("kit", True)} for o in BF["offers"]]},
                    # Prescheduled workshops: the dated classes on /classes/ at Kalleigh's
                    # promo price, each on sale until it starts (worker/blackfriday.js).
-                   "workshops": class_offers()}, f, indent=2)
+                   "workshops": class_offers(),
+                   # 12 days of Christmas, Days 1 and 12 (worker/holiday.js).
+                   "holiday": {"deals": [{k: d[k] for k in ("id", "day", "title", "starts", "ends", "endsText", "off", "courseId", "price") if k in d}
+                                         for d in HOLIDAY["deals"]]}}, f, indent=2)
     return len(out)
 
 def write_booking_config():

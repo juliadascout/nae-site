@@ -283,3 +283,5 @@ __marimo__/
 # and the Worker's copy, which the deploy imports without running the build.
 !content/classes.json
 !worker/classes.json
+# The 12 days of Christmas deals (build.py HOLIDAY, worker/holiday.js): source.
+!content/holiday.json

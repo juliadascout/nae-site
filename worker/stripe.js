@@ -138,7 +138,10 @@ export async function createSession(request, env, quote, origin, catalogue = {},
   if (offerId) meta.offer = offerId;
   /* Priced at the second-course rate (secondcourse.js): the webhook checks
      the total against that, and the email says which course it was. */
-  if (secondCourse && !offerId) {
+  /* A 12 days of Christmas price (holiday.js): the webhook checks the total
+     at the time the session was made, and no code goes on top. */
+  if (!offerId && q.deal) meta.deal = q.deal.id;
+  if (secondCourse && !offerId && q.secondCourse) {
     meta.second_course = "1";
     /* The credit this session used, so the webhook prices it the same way. */
     if (q.secondCourse && Number(q.secondCourse.credit) > 0) meta.credit = q.secondCourse.credit;
@@ -166,7 +169,8 @@ export async function createSession(request, env, quote, origin, catalogue = {},
     /* Not on a Black Friday workshop: its price is already the offer, and
        BF20 is "not applicable on the above packages" (Vagisha, 24 Nov). */
     /* Nor on a second course: its 20% is instead of a code, not on top. */
-    allow_promotion_codes: !offerId && !meta.second_course,
+    /* Nor on a 12 days of Christmas price: deals don't stack. */
+    allow_promotion_codes: !offerId && !meta.second_course && !meta.deal,
     /* The account that earned the second-course price is the one that pays. */
     ...(meta.second_course && email ? { customer_email: email } : {}),
     metadata: meta,
@@ -305,7 +309,7 @@ function checkAgainstQuote(sale, quote, catalogue) {
   if (sale.discount) return;
   const q = sale.offer
     ? offerQuote(catalogue, sale.offer, sale.locationId, sale.withKit, { ignoreEnd: true })
-    : quote(sale.courseId, sale.withKit, { secondCourse: sale.secondCourse, credit: sale.credit });
+    : quote(sale.courseId, sale.withKit, { secondCourse: sale.secondCourse, credit: sale.credit, now: Date.parse(sale.paidAt) });
   if (q.error) {
     console.error("stripe: paid session names a course the price list refuses -", sale.sessionId, sale.courseId, q.error);
     return;
