@@ -11,6 +11,7 @@ import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook,
 import { BF_PATH, saleOpen } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
 import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
+import { loadLive, classesPage } from "./workshops.js";
 
 /* The site is static. This Worker serves it, and adds the endpoints a
    checkout needs, because a checkout cannot be done safely from the page alone:
@@ -121,6 +122,12 @@ export default {
     const base = (env.SITE_BASE || "").replace(/\/+$/, "");
     const path = base && url.pathname.startsWith(base + "/") ? url.pathname.slice(base.length) : url.pathname;
 
+    /* The prescheduled workshops are edited in the apps (workshops.js):
+       checkout, the webhook, test purchases and booking read the live list.
+       Read once per request, and only by the calls that need it. */
+    let liveP = null;
+    const live = () => (liveP ||= loadLive(env, prices, classes));
+
     if (path.startsWith("/api/")) {
       if (ACCOUNT_PATHS.has(path)) return toAccounts(request, env, path);
       /* A student's $50 welcome code (welcome.js). */
@@ -175,7 +182,7 @@ export default {
           const peek = await request.clone().json().catch(() => ({}));
           const sc = peek && !peek.offer ? await secondCourse(request, env, String(peek.courseId || ""), prices) : { eligible: false };
           const priced = (id, kit) => quote(id, kit, { secondCourse: sc.eligible, credit: sc.credit });
-          const r = await createSession(request, env, priced, url.origin + base, prices,
+          const r = await createSession(request, env, priced, url.origin + base, (await live()).catalogue,
             sc.eligible ? { secondCourse: true, email: sc.email } : {});
           return r.error ? fail(r.status, r.error) : json({ url: r.url });
         } catch (e) {
@@ -197,7 +204,7 @@ export default {
       /* Booking course sessions, for students who have paid (booking.js). */
       if (path.startsWith(BOOKING_PREFIX)) {
         try {
-          return await handleBooking(request, env, new URL(base ? url.origin + path + url.search : url), bookingConfig, { ctx, catalogue: prices, classes });
+          return await handleBooking(request, env, new URL(base ? url.origin + path + url.search : url), bookingConfig, { ctx, catalogue: (await live()).catalogue, classes: (await live()).classes });
         } catch (e) {
           return fail(500, "Booking did not go through", e.message);
         }
@@ -205,7 +212,7 @@ export default {
       /* Staff only: everything after a payment, without Stripe (simulate.js). */
       if (path === SIMULATE_PATH && request.method === "POST") {
         try {
-          return await handleTestPurchase(request, env, ctx, { catalogue: prices, quote, taxLabel: `HST (${TAX_PERCENT}%)`, bookingConfig });
+          return await handleTestPurchase(request, env, ctx, { catalogue: (await live()).catalogue, quote, taxLabel: `HST (${TAX_PERCENT}%)`, bookingConfig });
         } catch (e) {
           return fail(500, "The test purchase did not go through", e.message);
         }
@@ -218,7 +225,7 @@ export default {
            (for up to three days) rather than it being lost. */
         try {
           const r = await handleWebhook(request, env, ctx, {
-            catalogue: prices, quote, taxLabel: `HST (${TAX_PERCENT}%)`, bookingConfig,
+            catalogue: (await live()).catalogue, quote, taxLabel: `HST (${TAX_PERCENT}%)`, bookingConfig,
           });
           return json(r.body, r.status);
         } catch (e) {
@@ -233,6 +240,12 @@ export default {
        (A person who paid comes back to it with ?paid=, and still sees it.) */
     if ((path === BF_PATH || path === BF_PATH.slice(0, -1)) && !saleOpen(prices) && !url.searchParams.has("paid")) {
       return Response.redirect(url.origin + base + "/courses/", 302);
+    }
+
+    /* /classes/ with the live workshops (workshops.js). */
+    if (path === "/classes/" || path === "/classes" || path === "/classes/index.html") {
+      try { return await classesPage(request, env, prices, classes); }
+      catch (e) { console.error("classes page:", e && e.message); return env.ASSETS.fetch(request); }
     }
 
     return env.ASSETS.fetch(request);

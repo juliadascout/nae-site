@@ -71,6 +71,9 @@ export function whenText(o) {
 export function offerQuote(catalogue, id, locationId, withKit, { now = Date.now(), ignoreEnd = false } = {}) {
   const o = findOffer(catalogue, id);
   if (!o) return { error: "Unknown offer" };
+  /* Hidden or removed in the apps (workshops.js): kept only so a payment
+     made before the change can still be finished. */
+  if (!ignoreEnd && o.closed) return { error: "This prescheduled workshop is no longer on sale", status: 410 };
   if (!ignoreEnd && !offerOpen(catalogue, o, now)) return { error: "This prescheduled workshop is no longer on sale", status: 410 };
   const c = (catalogue.courses || {})[o.courseId];
   if (!c) return { error: "Unknown course" };
@@ -78,7 +81,9 @@ export function offerQuote(catalogue, id, locationId, withKit, { now = Date.now(
     return { error: isClassOffer(o) ? "That workshop is not at that studio" : "Choose Richmond Hill or St. Catharines" };
   }
   const studio = ((catalogue.studios || {})[locationId] || {}).name || "";
-  const label = `${o.title} workshop: ${whenText(o)}, ${studio}`;
+  /* A pop-up names the instructor's salon (workshops.js POPUPS). */
+  const where = o.venue ? `pop-up at ${o.venue}, ${studio}` : studio;
+  const label = `${o.title} workshop: ${whenText(o)}, ${where}`;
   const days = workshopDays(o);
   const items = [{
     name: label.slice(0, 127), quantity: "1", category: "DIGITAL_GOODS",
