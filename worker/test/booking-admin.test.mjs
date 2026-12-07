@@ -126,6 +126,16 @@ r = await staff.rebook(c, { id: first.id, start: `${D1}T09:00`, instructorId: 'a
 check('rebook: refused outside an instructor\'s courses', r.status === 403);
 r = await staff.rebook(c, { id: first.id, start: `${D1}T18:00` });
 check('rebook: a time the studio is closed is refused', r.status === 409);
+told.length = 0;
+r = await staff.rebook(c, { id: first.id, start: `${D1}T13:00`, notify: false });
+check('rebook: notify false moves it without an email', r.ok && r.emailed === false && r.session.start === `${D1}T13:00` && told.length === 0, JSON.stringify(r));
+r = await staff.rebook(c, { id: first.id, start: `${D1}T13:00` });
+check('rebook: no change, no email', r.ok && r.unchanged && told.length === 0);
+r = await staff.rebook(c, { id: first.id, start: `${D1}T13:00`, locationId: 'loc-zz' });
+check('rebook: an unknown studio is refused', r.status === 400);
+r = await staff.rebook(c, { id: first.id, start: `${D1}T13:00`, locationId: 'loc-zz', scope: { courseIds: ['lash'], locationIds: ['loc-a'] } });
+check('rebook: an instructor cannot change the studio', r.status === 403);
+await staff.rebook(c, { id: first.id, start: `${D1}T12:00`, notify: false });
 
 /* assign */
 r = await staff.assign(c, { id: first.id, instructorId: 'nobody' });
@@ -141,6 +151,9 @@ r = await staff.assign(c, { id: first.id, instructorId: 'ann' });
 check('assign: refused when the instructor is teaching then', r.status === 409, JSON.stringify(r));
 r = await staff.assign(c, { id: first.id, instructorId: 'ann', canOverride: true });
 check('assign: an administrator may, with a warning', r.ok && r.warnings.length === 1);
+told.length = 0;
+r = await staff.assign(c, { id: first.id, instructorId: 'bea', notify: false });
+check('assign: notify false changes it without an email', r.ok && r.emailed === false && told.length === 0, JSON.stringify(r));
 
 /* cancel and decline */
 told.length = 0;
@@ -149,6 +162,14 @@ check('cancel: the whole plan', r.ok && r.cancelled === 2);
 check('cancel: one "cancelled" email listing both', told.length === 1 && told[0].kind === 'cancelled' && told[0].sessions.length === 2 && told[0].reason === 'student moved away');
 r = await staff.cancel(c, { id: first.id });
 check('cancel: not twice', r.status === 404);
+{
+  const Q = crypto.randomUUID();
+  await add(Q, 'lash', 'booked', 'quiet@example.com', { start: `${D2}T09:00`, end: `${D2}T12:00`, n: 1, instructor: 'bea', room: 'Treatment Room' });
+  told.length = 0;
+  r = await staff.cancel(c, { id: Q, reason: 'entered by mistake', notify: false });
+  check('cancel: notify false removes it without an email', r.ok && r.emailed === false && told.length === 0
+    && (await db.prepare('SELECT status FROM class_bookings WHERE id = ?').bind(Q).first()).status === 'cancelled', JSON.stringify(r));
+}
 told.length = 0;
 r = await staff.decline(c, { id: R3, reason: 'no instructor that week', scope: beaScope, actor: 'bea@example.com' });
 check('decline: the request closes', r.ok && (await db.prepare('SELECT status FROM class_bookings WHERE id = ?').bind(R3).first()).status === 'declined');
