@@ -19,6 +19,9 @@ registerHooks({
   },
 });
 const { default: worker } = await import('../index.js');
+/* Regular prices here: the 12 days of Christmas deals have their own test
+   (holiday.test.mjs), so they are switched off in the Worker's price list. */
+(await import('../prices.json')).default.holiday.deals.length = 0;
 const prices = JSON.parse(readFileSync(new URL('../prices.json', import.meta.url), 'utf8'));
 
 let pass = 0, fail = 0;

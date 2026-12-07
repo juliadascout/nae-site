@@ -11,6 +11,7 @@ import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook,
 import { BF_PATH, saleOpen } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
 import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
+import { holidayDeal } from "./holiday.js";
 
 /* The site is static. This Worker serves it, and adds the endpoints a
    checkout needs, because a checkout cannot be done safely from the page alone:
@@ -46,7 +47,7 @@ const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
 
 /* Price the order here, from the build-time catalogue. The request names a
    course and says whether the kit is wanted; it never names an amount. */
-function quote(courseId, withKit, { secondCourse = false, credit = 0 } = {}) {
+function quote(courseId, withKit, { secondCourse = false, credit = 0, now = Date.now() } = {}) {
   const c = prices.courses[courseId];
   if (!c) return { error: "Unknown course" };
 
@@ -64,12 +65,19 @@ function quote(courseId, withKit, { secondCourse = false, credit = 0 } = {}) {
   /* Two or more courses: 20% off this course fee, less any credit still owed
      for courses bought at full price before; never the kit, never below $0
      (secondcourse.js says who qualifies and what credit is owed). */
-  const off = secondCourse ? Math.round(c.price * SECOND_COURSE.percent) / 100 : 0;
-  const used = secondCourse ? Math.min(Math.max(0, Number(credit) || 0), c.price - off) : 0;
-  const fee = Math.round((c.price - off - used) * 100) / 100;
+  let off = secondCourse ? Math.round(c.price * SECOND_COURSE.percent) / 100 : 0;
+  let used = secondCourse ? Math.min(Math.max(0, Number(credit) || 0), c.price - off) : 0;
+  let fee = Math.round((c.price - off - used) * 100) / 100;
+  /* 12 days of Christmas (holiday.js): instead of the multi-course discount,
+     never on top - whichever is cheaper for the buyer. */
+  let deal = holidayDeal(prices, courseId, now);
+  if (deal && deal.price <= fee) {
+    secondCourse = false; off = 0; used = 0; fee = deal.price;
+  } else deal = null;
   const items = [
     {
-      name: (secondCourse ? `${c.name.slice(0, 90)} (${SECOND_COURSE.percent}% multi-course discount)` : c.name).slice(0, 127),
+      name: (secondCourse ? `${c.name.slice(0, 90)} (${SECOND_COURSE.percent}% multi-course discount)`
+        : deal ? `${c.name.slice(0, 80)} (12 days of Christmas, Day ${deal.day})` : c.name).slice(0, 127),
       quantity: "1",
       /* The category says which line is the course and which the kit
          (stripe.js labels the confirmation's lines from it). */
@@ -99,6 +107,7 @@ function quote(courseId, withKit, { secondCourse = false, credit = 0 } = {}) {
   return {
     course: c,
     items,
+    deal,
     secondCourse: secondCourse ? { percent: SECOND_COURSE.percent, off: money(off), credit: money(used), saved: money(c.price - fee) } : null,
     amount: {
       currency_code: prices.currency,
@@ -159,6 +168,7 @@ export default {
         return json({
           signedIn: sc.signedIn,
           secondCourse: q.secondCourse,
+          deal: q.deal ? { day: q.deal.day, title: q.deal.title, regular: q.deal.regular, saved: q.deal.saved, endsText: q.deal.endsText } : null,
           currency: q.amount.currency_code,
           items: q.items.map((i) => ({ name: i.name, value: i.unit_amount.value })),
           subtotal: q.amount.breakdown.item_total.value,
