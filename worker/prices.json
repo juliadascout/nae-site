@@ -668,5 +668,28 @@
       "kit": true,
       "ends": "2027-01-09T15:00:00Z"
     }
-  ]
+  ],
+  "holiday": {
+    "deals": [
+      {
+        "id": "xmas-day-1",
+        "day": 1,
+        "title": "$100 off every course",
+        "starts": "2026-12-07T05:00:00Z",
+        "ends": "2026-12-09T05:00:00Z",
+        "endsText": "Tuesday, December 8",
+        "off": 100
+      },
+      {
+        "id": "xmas-day-12",
+        "day": 12,
+        "title": "Makeup Artist Training for $1,500",
+        "starts": "2026-12-07T05:00:00Z",
+        "ends": "2027-01-31T05:00:00Z",
+        "endsText": "January 30",
+        "courseId": "crs-makeup-artist-training-on-other",
+        "price": 1500
+      }
+    ]
+  }
 }
