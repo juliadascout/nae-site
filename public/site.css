@@ -802,3 +802,5 @@ h1,h2{text-wrap:balance}
 /* The intro video is 16:9 with words across the middle; the 4:5 frame the
    studio photo used would cut them off, so the video keeps its own shape. */
 .hero.has-media .hero-media:has(video){aspect-ratio:16/9;align-self:center}
+.hero-call{margin:.9rem 0 0;font-size:.92rem;color:var(--muted)}
+.hero-call a{color:var(--vir-ink);font-weight:600}

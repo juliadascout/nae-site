@@ -1120,7 +1120,8 @@ def page_home():
     of completion, and kits are always optional.</p>
   <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.6rem">
     <a class="btn btn-p" href="/courses/">Browse courses</a>
-    <a class="btn btn-g" href="/locations/">Find a studio</a></div>
+    <a class="btn btn-g" href="{SITE['booking']}" rel="noopener">Book a call</a></div>
+  <p class="hero-call">Questions? Call <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a></p>
   <div class="stats">
     <div><b class="tnum">{len(COURSES)}</b><span>Courses</span></div>
     <div><b class="tnum">{len(OPEN)}</b><span>Studios open</span></div>
@@ -1128,11 +1129,18 @@ def page_home():
     <div><b class="tnum">{hours_span()}</b><span>Hours per course</span></div></div>
   </div>{media}
 </div>
-{video_card(_video(home=True), '<div class="wrap pad"><div class="card c-video">{}</div></div>')}
+<div class="wrap"><div class="cta"><div><strong>Upcoming prescheduled workshops</strong>
+  <span>Set dates at our studios, at workshop prices. Reserve a spot online.</span></div>
+  <div class="ctab"><a class="btn btn-p" href="{promo_classes()}">See the dates</a></div></div></div>
 <div class="wrap pad"><p class="eyebrow">Pick a subject</p>
   <h2 style="margin-bottom:1.4rem">What do you want to learn?</h2><div class="grid3">{tiles}</div></div>
+{video_card(_video(home=True), '<div class="wrap pad"><div class="card c-video">{}</div></div>')}
 <div class="wrap pad"><p class="eyebrow">Where we teach</p>
-  <h2 style="margin-bottom:1.4rem">Our studios</h2><div class="lcards">{locs}</div></div>"""
+  <h2 style="margin-bottom:1.4rem">Our studios</h2><div class="lcards">{locs}</div></div>
+<div class="wrap pad"><div class="cta"><div><strong>Not sure which course fits?</strong>
+  <span>Book a call with our team, or send us a question and we will get back to you.</span></div>
+  <div class="ctab"><a class="btn btn-p" href="{SITE['booking']}" rel="noopener">Book a call</a>
+  <a class="btn btn-g" href="/contact/#ask">Ask a question</a></div></div></div>"""
     body += ld(ld_org(full=True),
                {"@type": "WebSite", "name": SITE["legal"], "url": SITE["url"] + "/"})
     desc = (f"{subject_sentence().capitalize()} courses across {len(OPEN)} Ontario studios. "
