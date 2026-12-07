@@ -1775,8 +1775,11 @@ def page_classes():
         <p class="bf-time">{E(time)}{" each day" if k.get("endDate") else ""} &middot; {E(studio)}</p>
         {buy}
       </article>""")
-    listing = (f'<div class="bf-grid">{"".join(cards)}</div>' if cards else
-               '<div class="card"><p>No dated classes are open right now. New dates are added here as they are set.</p></div>')
+    # data-live-classes: the Worker swaps this for the live list (staff edit
+    # the workshops in the apps; worker/workshops.js). What is built here is
+    # the fallback, served as it is if the database cannot be read.
+    listing = '<div data-live-classes>' + (f'<div class="bf-grid">{"".join(cards)}</div>' if cards else
+               '<div class="card"><p>No dated classes are open right now. New dates are added here as they are set.</p></div>') + '</div>'
     return ("/classes/", f"Upcoming Classes | {SITE['short']}",
       "Prescheduled workshops at NAE's studios: dates, times, studios and workshop prices, with online booking.",
       f"""<div class="wrap pad" id="bf">
@@ -1821,10 +1824,12 @@ def class_offers():
     return out
 
 def write_classes():
-    """The same list for the Worker, so a student can only pick a class this
-       page could show (worker/booking.js timeslots)."""
-    out = [{x: k.get(x) for x in ("id", "courseId", "studio", "date", "endDate", "start", "end")}
-           for k in CLASSES["classes"] if class_ready(k)]
+    """The same list for the Worker: the first copy of the workshops in the
+       website's database (worker/workshops.js seeds any id it has not seen,
+       promo price included), and the fallback if that cannot be read. After
+       that, staff edit them in the apps; a deploy never overwrites an edit."""
+    out = [{x: k.get(x) for x in ("id", "courseId", "studio", "date", "endDate", "start", "end", "promo")}
+           for k in CLASSES["classes"]]
     with open(os.path.join(ROOT, "worker", "classes.json"), "w", encoding="utf-8") as f:
         json.dump({"classes": out}, f, indent=1)
     return len(out)

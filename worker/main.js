@@ -19,11 +19,13 @@ import prices from "./prices.json";
 import bookingConfig from "./booking-config.json";
 import * as staff from "./booking-admin.js";
 import { withInstructors } from "./booking-admin.js";
+import classes from "./classes.json";
+import * as workshops from "./workshops.js";
 
 const run = async (self, fn, args) => {
   try {
     const { instructors, ...rest } = args || {};
-    return await fn({ env: self.env, config: withInstructors(bookingConfig, instructors), catalogue: prices, ctx: self.ctx }, rest);
+    return await fn({ env: self.env, config: withInstructors(bookingConfig, instructors), catalogue: prices, classes, ctx: self.ctx }, rest);
   } catch (e) {
     console.error("booking (apps):", e && e.message);
     return { error: e && e.status ? e.message : "Booking did not go through", status: (e && e.status) || 500 };
@@ -43,6 +45,11 @@ export class Booking extends WorkerEntrypoint {
   bid(args) { return run(this, staff.bid, args); }
   withdrawBid(args) { return run(this, staff.withdrawBid, args); }
   approveBid(args) { return run(this, staff.approveBid, args); }
+  /* Prescheduled workshops (workshops.js): the apps' Calendar lists them, and
+     administrators and staff add, change, hide or remove them. */
+  workshops(args) { return run(this, workshops.listWorkshops, args); }
+  saveWorkshop(args) { return run(this, workshops.saveWorkshop, args); }
+  removeWorkshop(args) { return run(this, workshops.removeWorkshop, args); }
 }
 
 export default worker;

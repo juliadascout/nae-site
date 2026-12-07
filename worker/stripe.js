@@ -263,7 +263,7 @@ function saleFrom(s, catalogue) {
     offer: offer ? offer.id : null,
     workshop: offer ? {
       startsAt: `${offer.date}T${offer.start}`, endsAt: `${offer.date}T${offer.end}`, days: workshopDays(offer),
-      text: `${whenText(offer)}${studio ? ", " + studio : ""}`,
+      text: `${whenText(offer)}${offer.venue ? ", pop-up at " + offer.venue : ""}${studio ? ", " + studio : ""}`,
     } : null,
     withKit: md.with_kit === "1",
     secondCourse: md.second_course === "1",
