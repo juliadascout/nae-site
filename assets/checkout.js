@@ -237,7 +237,11 @@
            share credited here (worker/secondcourse.js). The Worker decides it
            from the signed-in account; this only says so: applied, or how to
            get it. */
-        if (q.secondCourse) {
+        if (q.deal) {
+          summary.appendChild(el("p", "co-note", "12 days of Christmas, Day " + q.deal.day + ": " + q.deal.title
+            + " (regular $" + cad(q.deal.regular) + ", you save $" + cad(q.deal.saved) + " before HST)"
+            + (q.deal.endsText ? ", until " + q.deal.endsText : "") + "."));
+        } else if (q.secondCourse) {
           var said = "Multi-course: 20% off this course fee ($" + cad(q.secondCourse.off) + ")";
           if (Number(q.secondCourse.credit) > 0) said += " and $" + cad(q.secondCourse.credit) + " back on your earlier course";
           summary.appendChild(el("p", "co-note", said + " — you save $" + cad(q.secondCourse.saved) + " before HST."));
