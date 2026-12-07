@@ -1,5 +1,5 @@
 {
-  "_comment": "12 days of Christmas: Day 1 and Day 12 (build.py HOLIDAY, worker/holiday.js). Rebuilt 7 Dec from worker/prices.json: the original was never committed because *.json is gitignored.",
+  "_comment": "12 days of Christmas (Kalleigh's schedule, NAE TEAM chat, Dec 2026). Days 2 to 11 are the dated prescheduled workshops; this file holds Day 1 ($100 off every course, every studio) and Day 12 (Makeup Artist Training for $1,500 until January 30). Kalleigh gave no start dates, so both run from launch; Day 1 ends at the end of Tuesday December 8. starts/ends are UTC instants (Ontario midnight is 05:00Z in winter). 'off' takes dollars off every course fee; 'courseId' + 'price' sets one course's price; 'where' is the studio line on /classes/. Kit never discounted, no stacking, cap courses still book a call. Copied into worker/prices.json by the build (build.py HOLIDAY, worker/holiday.js). Whitelisted in .gitignore.",
   "deals": [
     {
       "id": "xmas-day-1",
@@ -8,7 +8,8 @@
       "starts": "2026-12-07T05:00:00Z",
       "ends": "2026-12-09T05:00:00Z",
       "endsText": "Tuesday, December 8",
-      "off": 100
+      "off": 100,
+      "where": "St. Catharines, Niagara Falls and Richmond Hill"
     },
     {
       "id": "xmas-day-12",
@@ -18,7 +19,8 @@
       "ends": "2027-01-31T05:00:00Z",
       "endsText": "January 30",
       "courseId": "crs-makeup-artist-training-on-other",
-      "price": 1500
+      "price": 1500,
+      "where": "St. Catharines or Niagara Falls"
     }
   ]
 }
