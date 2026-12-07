@@ -1044,16 +1044,20 @@ def card_ph(l):
     # adds nothing to read aloud.
     return f'<div class="ph ph-img"><img src="{src}" alt="" loading="lazy" decoding="async"></div>'
 
-# The video plays only where it should: not for anyone who asked their device for
-# less motion or to save data, and not on a phone screen, where the still is
-# shown instead. Where it will not play and there is no still, the first frame
-# is shown with controls, so the spot is never an empty box.
+# The home video plays the way it does on naeinc.ca: on its own, muted and
+# looping, with an Unmute button for its sound. Phones get the lighter export.
+# It does not play for anyone who asked their device for less motion or to
+# save data; they see the still, and the first frame with controls if there is
+# no still, so the spot is never an empty box.
 HERO_VIDEO_JS = ('\n<script>(function(){var v=document.querySelector("video[data-src]");if(!v)return;'
   'var mm=function(q){return window.matchMedia&&matchMedia(q).matches};'
-  'var c=navigator.connection||{};'
-  'var play=!mm("(prefers-reduced-motion: reduce)")&&!c.saveData&&mm("(min-width: 700px)");'
-  'if(play){v.src=v.dataset.src;v.autoplay=true;var p=v.play();if(p&&p.catch)p.catch(function(){v.controls=true})}'
-  'else if(!v.poster){v.preload="metadata";v.src=v.dataset.src;v.controls=true}'
+  'var c=navigator.connection||{};var b=v.parentNode.querySelector(".hv-mute");'
+  'var src=(!mm("(min-width: 700px)")&&v.dataset.srcPhone)||v.dataset.src;'
+  'var play=!mm("(prefers-reduced-motion: reduce)")&&!c.saveData;'
+  'if(play){v.src=src;v.autoplay=true;var p=v.play();if(p&&p.catch)p.catch(function(){v.controls=true;if(b)b.hidden=true});'
+  'if(b){b.hidden=false;b.addEventListener("click",function(){v.muted=!v.muted;if(!v.muted)v.play();'
+  'b.textContent=v.muted?"Unmute":"Mute";b.setAttribute("aria-pressed",String(!v.muted))})}}'
+  'else if(!v.poster){v.preload="metadata";v.src=src;v.controls=true}'
   '})();</script>')
 
 def hero_media():
@@ -1065,8 +1069,12 @@ def hero_media():
     alt = E(h.get("alt") or "A student training with an NAE trainer")
     if video:
         still = f' poster="{poster}"' if poster else ""
+        phone = media_url(h.get("video_phone"), "video")
+        phone = f' data-src-phone="{phone}"' if phone else ""
         return (f'<figure class="hero-media"><video muted loop playsinline preload="none"{still} '
-                f'aria-label="{alt}" data-src="{video}"></video></figure>' + HERO_VIDEO_JS)
+                f'aria-label="{alt}" data-src="{video}"{phone}></video>'
+                f'<button type="button" class="hv-mute" aria-pressed="false" hidden>Unmute</button>'
+                f'</figure>' + HERO_VIDEO_JS)
     return f'<figure class="hero-media"><img src="{poster}" alt="{alt}" decoding="async"></figure>'
 
 def team_people():
