@@ -16,7 +16,11 @@ import { ensureTable, liveBookings, hoursOf, studioName, tell, torontoNow } from
      actor        the account email, kept on the record (decided_by).
 
    Every change emails the student (Notify.booking: confirmed, changed,
-   cancelled, declined). The stored record is what counts: an email that does
+   cancelled, declined), unless the apps pass notify: false on a move, a
+   change of instructor or a cancellation (Julia, 7 Dec 2026: small
+   corrections should not send the student an email each time). The apps
+   only let administrators and staff do that; an instructor's change always
+   tells the student. The stored record is what counts: an email that does
    not go never undoes a change, exactly as when a student books.
 
    Bids (Julia, 6 Dec 2026): every booking is a request. An instructor bids
@@ -277,35 +281,47 @@ export async function approve(c, { id, starts, locationId, instructorId = null, 
 }
 
 /* One student's session moves to another time (and optionally another
-   instructor). Their other sessions stay as they are. */
-export async function rebook(c, { id, start, instructorId = null, scope = null, canOverride = false, actor = "" } = {}) {
+   instructor, or for administrators and staff another studio: "Edit
+   session"). Their other sessions stay as they are. notify: false saves the
+   change without emailing the student. */
+export async function rebook(c, { id, start, instructorId = null, locationId = null, scope = null, canOverride = false, actor = "", notify = true } = {}) {
   const config = c.config;
   const row = await rowById(c, id);
   if (!row || row.status !== "booked") return no(404, "That session isn't booked any more");
   if (!inScope(scope, row)) return no(403, "That is not one of your courses");
   if (typeof start !== "string" || !MOMENT.test(start)) return no(400, "Choose the new time");
+  const studio = locationId || row.location_id;
+  if (studio !== row.location_id) {
+    if (scope) return no(403, "An administrator or staff moves a session to another studio");
+    if (!(config.studios || {})[studio]) return no(400, "That studio can't be booked online yet");
+  }
   const teacher = instructorId || null;
-  if (teacher && !teachersFor(config, row.course_id, row.location_id).includes(teacher)) return no(400, "That instructor doesn't teach this course there");
-  const slot = await offered(c, { courseId: row.course_id, locationId: row.location_id, start, instructorId: teacher, leaveOut: [row.id] });
+  if (teacher && !teachersFor(config, row.course_id, studio).includes(teacher)) return no(400, "That instructor doesn't teach this course there");
+  if (start === row.starts_at && studio === row.location_id && (!teacher || teacher === row.instructor_id)) {
+    return { ok: true, unchanged: true, emailed: false, session: view(config, row), warnings: [] };
+  }
+  const slot = await offered(c, { courseId: row.course_id, locationId: studio, start, instructorId: teacher, leaveOut: [row.id] });
   const warnings = [];
   if (!slot) {
     if (!canOverride) return no(409, `${start.replace("T", " at ")} isn't free. Choose another time.`);
     warnings.push(`${start.replace("T", " at ")} was booked over a clash or the notice period`);
   }
   const moved = {
-    ...row, starts_at: start, ends_at: slot ? slot.end : endOf(config, row.course_id, start),
-    room: slot ? slot.room : row.room, instructor_id: slot ? slot.instructorId : (teacher || row.instructor_id),
+    ...row, location_id: studio, starts_at: start, ends_at: slot ? slot.end : endOf(config, row.course_id, start),
+    room: slot ? slot.room : (studio === row.location_id ? row.room : ((roomsFor(config, row.course_id, studio)[0] || {}).room || null)),
+    instructor_id: slot ? slot.instructorId : (teacher || row.instructor_id),
   };
   const at = new Date().toISOString();
   await db(c).prepare(
-    "UPDATE class_bookings SET starts_at = ?, ends_at = ?, room = ?, instructor_id = ?, decided_by = ?, decided_at = ? WHERE id = ? AND status = 'booked'",
-  ).bind(moved.starts_at, moved.ends_at, moved.room, moved.instructor_id, text(actor, 254) || "staff", at, row.id).run();
-  await email(c, "changed", [moved], { was: { start: row.starts_at, end: row.ends_at } });
-  return { ok: true, session: view(config, moved), warnings };
+    "UPDATE class_bookings SET location_id = ?, starts_at = ?, ends_at = ?, room = ?, instructor_id = ?, decided_by = ?, decided_at = ? WHERE id = ? AND status = 'booked'",
+  ).bind(moved.location_id, moved.starts_at, moved.ends_at, moved.room, moved.instructor_id, text(actor, 254) || "staff", at, row.id).run();
+  const emailed = notify !== false;
+  if (emailed) await email(c, "changed", [moved], { was: { start: row.starts_at, end: row.ends_at } });
+  return { ok: true, session: view(config, moved), warnings, emailed };
 }
 
 /* A session (or a student's whole course plan, whole = true) is cancelled. */
-export async function cancel(c, { id, whole = false, reason = "", scope = null, actor = "" } = {}) {
+export async function cancel(c, { id, whole = false, reason = "", scope = null, actor = "", notify = true } = {}) {
   const row = await rowById(c, id);
   if (!row || row.status !== "booked") return no(404, "That session isn't booked any more");
   if (!inScope(scope, row)) return no(403, "That is not one of your courses");
@@ -322,13 +338,14 @@ export async function cancel(c, { id, whole = false, reason = "", scope = null, 
        note = CASE WHEN ? = '' THEN note ELSE trim(coalesce(note,'') || ' [cancelled: ' || ? || ']') END
      WHERE id = ? AND status = 'booked'`,
   ).bind(by, at, why, why, r.id)));
-  await email(c, "cancelled", rows, { reason: why });
-  return { ok: true, cancelled: rows.length };
+  const emailed = notify !== false;
+  if (emailed) await email(c, "cancelled", rows, { reason: why });
+  return { ok: true, cancelled: rows.length, emailed };
 }
 
 /* Who teaches a session. It is set for everybody in that session (a
    workshop, or students who joined one class), and each of them is told. */
-export async function assign(c, { id, instructorId, scope = null, canOverride = false, actor = "" } = {}) {
+export async function assign(c, { id, instructorId, scope = null, canOverride = false, actor = "", notify = true } = {}) {
   const config = c.config;
   const row = await rowById(c, id);
   if (!row || row.status !== "booked") return no(404, "That session isn't booked any more");
@@ -358,8 +375,9 @@ export async function assign(c, { id, instructorId, scope = null, canOverride = 
   await d.batch(group.map((r) => d.prepare(
     "UPDATE class_bookings SET instructor_id = ?, decided_by = ?, decided_at = ? WHERE id = ? AND status = 'booked'",
   ).bind(instructorId, by, at, r.id)));
-  for (const r of group) await email(c, "changed", [{ ...r, instructor_id: instructorId }]);
-  return { ok: true, students: group.length, warnings };
+  const emailed = notify !== false;
+  if (emailed) for (const r of group) await email(c, "changed", [{ ...r, instructor_id: instructorId }]);
+  return { ok: true, students: group.length, warnings, emailed };
 }
 
 /* A request nobody can take: closed, and the student told to pick again. */
