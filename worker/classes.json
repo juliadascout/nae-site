@@ -28,10 +28,109 @@
    "end": "19:00"
   },
   {
+   "id": "cls-2026-12-15-threading-stc",
+   "courseId": "crs-threading",
+   "studio": "loc-stc",
+   "date": "2026-12-15",
+   "endDate": null,
+   "start": "10:00",
+   "end": "14:00"
+  },
+  {
+   "id": "cls-2026-12-15-threading-rch",
+   "courseId": "crs-threading",
+   "studio": "loc-rch",
+   "date": "2026-12-15",
+   "endDate": null,
+   "start": "10:00",
+   "end": "14:00"
+  },
+  {
    "id": "cls-2026-12-15-facial-rch",
    "courseId": "crs-facial-training",
    "studio": "loc-rch",
    "date": "2026-12-15",
+   "endDate": null,
+   "start": "10:00",
+   "end": "15:00"
+  },
+  {
+   "id": "cls-2026-12-17-teeth-stc",
+   "courseId": "crs-teeth-whitening-training",
+   "studio": "loc-stc",
+   "date": "2026-12-17",
+   "endDate": null,
+   "start": "10:00",
+   "end": "14:00"
+  },
+  {
+   "id": "cls-2026-12-17-teeth-rch",
+   "courseId": "crs-teeth-whitening-training",
+   "studio": "loc-rch",
+   "date": "2026-12-17",
+   "endDate": null,
+   "start": "10:00",
+   "end": "14:00"
+  },
+  {
+   "id": "cls-2026-12-18-grand-master-nail-nf",
+   "courseId": "crs-grand-master-nail-technician-acrylic-gel-tips",
+   "studio": "loc-nf",
+   "date": "2026-12-18",
+   "endDate": "2026-12-20",
+   "start": "09:00",
+   "end": "17:00"
+  },
+  {
+   "id": "cls-2026-12-29-lamination-stc",
+   "courseId": "crs-eyebrow-lamination-wax-and-tint",
+   "studio": "loc-stc",
+   "date": "2026-12-29",
+   "endDate": null,
+   "start": "10:00",
+   "end": "15:00"
+  },
+  {
+   "id": "cls-2026-12-29-lamination-rch",
+   "courseId": "crs-eyebrow-lamination-wax-and-tint",
+   "studio": "loc-rch",
+   "date": "2026-12-29",
+   "endDate": null,
+   "start": "10:00",
+   "end": "15:00"
+  },
+  {
+   "id": "cls-2027-01-05-sugaring-stc",
+   "courseId": "crs-basic-body-sugaring",
+   "studio": "loc-stc",
+   "date": "2027-01-05",
+   "endDate": null,
+   "start": "10:00",
+   "end": "15:00"
+  },
+  {
+   "id": "cls-2027-01-05-sugaring-rch",
+   "courseId": "crs-basic-body-sugaring",
+   "studio": "loc-rch",
+   "date": "2027-01-05",
+   "endDate": null,
+   "start": "10:00",
+   "end": "15:00"
+  },
+  {
+   "id": "cls-2027-01-09-spray-tan-stc",
+   "courseId": "crs-spray-tan",
+   "studio": "loc-stc",
+   "date": "2027-01-09",
+   "endDate": null,
+   "start": "10:00",
+   "end": "15:00"
+  },
+  {
+   "id": "cls-2027-01-09-spray-tan-rch",
+   "courseId": "crs-spray-tan",
+   "studio": "loc-rch",
+   "date": "2027-01-09",
    "endDate": null,
    "start": "10:00",
    "end": "15:00"
