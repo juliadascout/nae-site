@@ -1077,6 +1077,8 @@ def hero_media():
                 f'</figure>' + HERO_VIDEO_JS)
     return f'<figure class="hero-media"><img src="{poster}" alt="{alt}" decoding="async"></figure>'
 
+HOME_HIDDEN_STUDIOS = {"loc-nf", "loc-kw"}
+
 def team_people():
     """The real team from content/media.json, in the order listed. Empty until
        somebody is added, and the page keeps its illustrated placeholders."""
@@ -1106,17 +1108,22 @@ def page_home():
         f'{"" if len(subs[k])==1 else "s"}</p>'
         f'<h3>{E(label)}</h3><p>From {money(min(c["price"] for c in subs[k]))}</p></a>'
         for k, label in SUBJECTS if subs.get(k))
+    # Julia, 7 Dec 2026: NAE is moving to pop-ups at the instructors' own salons,
+    # so the home page lists only St. Catharines and Richmond Hill. The other
+    # studios keep their own pages; only the home page leaves them out.
+    home_locs = [l for l in LOCS if l["id"] not in HOME_HIDDEN_STUDIOS]
+    home_open = [l for l in home_locs if l["status"] == "open"]
     locs = "".join(
         f'<a class="lcard" href="/locations/{slugify(l["name"])}/">{card_ph(l)}'
         f'<div class="bd"><p class="lbadge">'
         f'{"Now enrolling" if l["status"]=="open" else "Coming soon"}</p>'
-        f'<h3>{E(l["name"])}</h3><p>{E(l["region"])}</p></div></a>' for l in LOCS)
+        f'<h3>{E(l["name"])}</h3><p>{E(l["region"])}</p></div></a>' for l in home_locs)
     media = hero_media()
     body = f"""<div class="wrap hero{' has-media' if media else ''}"><div class="hero-copy">
   <p class="eyebrow">Hands-on beauty training &middot; Ontario</p>
   <h1>Learn by doing,<br>with a trainer beside you.</h1>
   <p class="lede">{len(COURSES)} courses in {E(subject_sentence())}.
-    {len(OPEN)} studios open across Niagara and York Region. Every course finishes with a certificate
+    {len(home_open)} studios open across Niagara and York Region. Every course finishes with a certificate
     of completion, and kits are always optional.</p>
   <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.6rem">
     <a class="btn btn-p" href="/courses/">Browse courses</a>
@@ -1124,7 +1131,7 @@ def page_home():
   <p class="hero-call">Questions? Call <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a></p>
   <div class="stats">
     <div><b class="tnum">{len(COURSES)}</b><span>Courses</span></div>
-    <div><b class="tnum">{len(OPEN)}</b><span>Studios open</span></div>
+    <div><b class="tnum">{len(home_open)}</b><span>Studios open</span></div>
     <div><b class="tnum">{len(AREAS)}</b><span>Areas served</span></div>
     <div><b class="tnum">{hours_span()}</b><span>Hours per course</span></div></div>
   </div>{media}
