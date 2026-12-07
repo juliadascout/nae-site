@@ -1483,8 +1483,10 @@ def page_test_purchase():
     courses = "".join(f'<option value="{E(c["id"])}">{E(c["name"])} ({money(c["price"])})</option>'
                       for c in sorted(COURSES, key=lambda c: c["name"].lower()) if sellable_online(c))
     studios = "".join(f'<option value="{E(l["id"])}">{E(l["name"])}</option>' for l in OPEN)
-    bf_opts = "".join(f'<option value="{E(o["id"])}">{E(o["title"])}, {E(_bf_when(o)[0])} ({money(o["price"])})</option>'
-                      for o in BF["offers"])
+    bf_opts = "".join(f'<option value="{E(o["id"])}">{E(o["title"])}, {E(_class_when(o)[0])}, '
+                      f'{E(_LOC_BY_ID[o["locations"][0]]["name"])} ({money(o["price"])})</option>' for o in class_offers())
+    bf_opts += "".join(f'<option value="{E(o["id"])}">{E(o["title"])}, {E(_bf_when(o)[0])} ({money(o["price"])})</option>'
+                       for o in BF["offers"])
     return ("/account/test-purchase/", f"Test purchase (staff) | {SITE['short']}",
       "Staff tool: see what a student sees after paying, without a payment.",
       f"""<div class="wrap pad"><div class="sch"><div class="card" id="tp">
@@ -1647,11 +1649,11 @@ def page_black_friday():
 # Dated classes from content/classes.json (Kalleigh's schedule, Dec 2026): the
 # one list both this page and the booking timeslots read (worker/classes.json).
 # A class without a studio or times yet stays in the file but is not shown,
-# so nothing on the page is a guess. Kalleigh's promo prices are not shown:
-# checkout charges the catalogue price, and a page must never advertise a
-# price the checkout does not charge. Enrolling goes through the course's own
-# checkout; the student then picks this class from My courses, and NAE
-# confirms it once an instructor is approved for it.
+# so nothing on the page is a guess. A class with Kalleigh's promo price is
+# reserved right here at that price (class_offers, worker/blackfriday.js): the
+# Worker charges exactly what the card shows and books the student into it.
+# A class without one goes through the course's own checkout; the student
+# then picks it from My courses.
 CLASSES = json.load(open(os.path.join(ROOT, "content", "classes.json"), encoding="utf-8"))
 _LOC_BY_ID = {l["id"]: l for l in LOCS}
 for _k in CLASSES["classes"]:
@@ -1679,26 +1681,42 @@ def _class_when(k):
     return day, f"{clock(k['start'])} to {clock(k['end'])}"
 
 def page_classes():
+    offers = {o["id"]: o for o in class_offers()}
     cards = []
     for k in upcoming_classes():
         c = _BY_ID[k["courseId"]]
         day, time = _class_when(k)
         studio = _LOC_BY_ID[k["studio"]]["name"]
-        cards.append(f"""<article class="card bf-card" data-until="{E(k.get('endDate') or k['date'])}">
+        o = offers.get(k["id"])
+        if o:
+            # Reserved here at the promo price (blackfriday.js), the price the
+            # Worker charges; the studio is the class's own.
+            kit = (f'<label class="agree"><input type="checkbox" data-kit><span>Add the kit '
+                   f'(+{money(c["kitCost"])}, yours to keep)</span></label>') if c.get("hasKit") and c.get("kitCost") else ""
+            buy = f"""<p class="bf-price"><b class="tnum">{money(o['price'])}</b> <span>+ HST</span></p>
+        <p class="bf-was">Regular {money(c['price'])}</p>
+        <input type="hidden" data-studio value="{E(k['studio'])}">
+        {kit}
+        <button class="btn btn-p bf-go" type="button" data-go>Reserve My Spot</button>
+        <a class="bf-more" href="/courses/{E(c['slug'])}/">About this course</a>"""
+        else:
+            buy = f"""<p class="bf-price"><b class="tnum">{money(c['price'])}</b> <span>+ HST</span></p>
+        <a class="btn btn-p" href="/courses/{E(c['slug'])}/">Enrol in this course</a>"""
+        cards.append(f"""<article class="card bf-card" data-until="{E(k.get('endDate') or k['date'])}"{f' data-offer="{E(k["id"])}"' if o else ""}>
         <p class="bf-date">{E(day)}</p>
         <h2>{E(c['name'])}</h2>
-        <p class="bf-time">{E(time)} &middot; {E(studio)}</p>
-        <p class="bf-price"><b class="tnum">{money(c['price'])}</b> <span>+ HST</span></p>
-        <a class="btn btn-p" href="/courses/{E(c['slug'])}/">Enrol in this course</a>
+        <p class="bf-time">{E(time)}{" each day" if k.get("endDate") else ""} &middot; {E(studio)}</p>
+        {buy}
       </article>""")
     listing = (f'<div class="bf-grid">{"".join(cards)}</div>' if cards else
                '<div class="card"><p>No dated classes are open right now. New dates are added here as they are set.</p></div>')
     return ("/classes/", f"Upcoming Classes | {SITE['short']}",
-      "Dated hands-on classes at NAE's studios: dates, times and studios, with online enrolment.",
-      f"""<div class="wrap pad">
-      <p class="eyebrow">Upcoming classes</p>
+      "Prescheduled workshops at NAE's studios: dates, times, studios and workshop prices, with online booking.",
+      f"""<div class="wrap pad" id="bf">
+      <p class="eyebrow">Prescheduled workshops</p>
       <h1>Upcoming Classes</h1>
-      <p class="lede">Dated classes in small groups. Enrol online, then choose your class date from My courses. We confirm your spot once your instructor is set.</p>
+      <p class="lede">Hands-on prescheduled workshops in small groups. Pick your workshop, pay online, and your spot is booked.</p>
+      <p class="co-msg" data-msg hidden></p>
       {listing}
       <div class="card bf-code">
         <h2>Don't see a date that works?</h2>
@@ -1709,7 +1727,30 @@ def page_classes():
         Questions? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p>
       </div>
       <script>(function(){{var t=new Date().toISOString().slice(0,10);
-      document.querySelectorAll('[data-until]').forEach(function(c){{if(c.getAttribute('data-until')<t)c.remove();}});}})();</script>""")
+      document.querySelectorAll('[data-until]').forEach(function(c){{if(c.getAttribute('data-until')<t)c.remove();}});}})();</script>
+      <script src="/blackfriday.js" defer></script>""")
+
+def _ontario_utc(day, hm):
+    """An Ontario wall-clock time as a UTC ISO string."""
+    from zoneinfo import ZoneInfo
+    t = datetime.datetime.fromisoformat(f"{day}T{hm}").replace(tzinfo=ZoneInfo("America/Toronto"))
+    return t.astimezone(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+def class_offers():
+    """The ready classes with a promo price, as checkout offers: the price is
+       decided here, never by the page. On sale until the class starts. The
+       build refuses a promo that is not below the course's own price."""
+    out = []
+    for k in CLASSES["classes"]:
+        if not (class_ready(k) and k.get("promo")):
+            continue
+        c = _BY_ID[k["courseId"]]
+        if not k["promo"] < c["price"]:
+            raise SystemExit(f"classes.json: {k['id']} promo {k['promo']} is not below the course price {c['price']}")
+        out.append({"id": k["id"], "courseId": k["courseId"], "title": c["name"], "date": k["date"],
+                    "endDate": k.get("endDate"), "start": k["start"], "end": k["end"], "price": k["promo"],
+                    "locations": [k["studio"]], "kit": True, "ends": _ontario_utc(k["date"], k["start"])})
+    return out
 
 def write_classes():
     """The same list for the Worker, so a student can only pick a class this
@@ -2289,7 +2330,10 @@ def write_checkout_prices():
                    # Black Friday offers (worker/blackfriday.js): the price is decided here.
                    "blackFriday": {"ends": BF["ends"], "offers": [
                        {k: o[k] for k in ("id", "courseId", "title", "date", "start", "end", "price")}
-                       | {"locations": BF["locations"], "kit": o.get("kit", True)} for o in BF["offers"]]}}, f, indent=2)
+                       | {"locations": BF["locations"], "kit": o.get("kit", True)} for o in BF["offers"]]},
+                   # Prescheduled workshops: the dated classes on /classes/ at Kalleigh's
+                   # promo price, each on sale until it starts (worker/blackfriday.js).
+                   "workshops": class_offers()}, f, indent=2)
     return len(out)
 
 def write_booking_config():

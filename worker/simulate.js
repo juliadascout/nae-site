@@ -1,6 +1,6 @@
 import { recordEnrolment, enrolmentNotice, tellEnrolment } from "./enrolments.js";
 import { noteLead } from "./leads.js";
-import { offerQuote, whenText } from "./blackfriday.js";
+import { offerQuote, whenText, offerPath } from "./blackfriday.js";
 import { recordWorkshop } from "./booking.js";
 
 /* Test purchases, for staff: everything that happens after a student pays,
@@ -107,7 +107,7 @@ export async function handleTestPurchase(request, env, ctx, { catalogue, quote, 
     courseId,
     courseName: offerId ? `${q.offer.title} (Prescheduled workshop)` : q.course.name,
     offer: offerId || null,
-    workshop: offerId ? { startsAt: q.startsAt, endsAt: q.endsAt, text: `${whenText(q.offer)}, ${q.studio}` } : null,
+    workshop: offerId ? { startsAt: q.startsAt, endsAt: q.endsAt, days: q.days, text: `${whenText(q.offer)}, ${q.studio}` } : null,
     withKit: q.items.length > 1,
     locationId,
     currency: q.amount.currency_code,
@@ -136,8 +136,10 @@ export async function handleTestPurchase(request, env, ctx, { catalogue, quote, 
   }
   if (sale.workshop) {
     try {
-      await recordWorkshop(db, bookingConfig, { courseId, locationId, start: sale.workshop.startsAt, end: sale.workshop.endsAt,
-        email, name, note: `TEST Prescheduled workshop (${offerId})` });
+      for (const d of sale.workshop.days || [{ start: sale.workshop.startsAt, end: sale.workshop.endsAt }]) {
+        await recordWorkshop(db, bookingConfig, { courseId, locationId, start: d.start, end: d.end,
+          email, name, note: `TEST Prescheduled workshop (${offerId})` });
+      }
     } catch (e) { console.error("test workshop not booked:", e.message); }
   }
   tellEnrolment(env, ctx, enrolmentNotice(sale, catalogue, taxLabel));
@@ -146,7 +148,7 @@ export async function handleTestPurchase(request, env, ctx, { catalogue, quote, 
   const slug = q.course.slug || "";
   return json({
     ok: true, sessionId,
-    landing: offerId ? `/black-friday/?paid=${sessionId}` : slug ? `/courses/${slug}/?paid=${sessionId}` : null,
+    landing: offerId ? `${offerPath(q.offer)}?paid=${sessionId}` : slug ? `/courses/${slug}/?paid=${sessionId}` : null,
     total: q.amount.value, currency: q.amount.currency_code,
   });
 }

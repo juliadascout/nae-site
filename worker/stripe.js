@@ -1,6 +1,6 @@
 import { recordEnrolment, setStage, enrolmentNotice, tellEnrolment } from "./enrolments.js";
 import { noteLead } from "./leads.js";
-import { offerQuote, findOffer, whenText, BF_PATH } from "./blackfriday.js";
+import { offerQuote, findOffer, whenText, offerPath, workshopDays } from "./blackfriday.js";
 import { recordWorkshop } from "./booking.js";
 
 /* Stripe Checkout: how the site takes payment (29 Oct 2026, replacing PayPal).
@@ -133,7 +133,7 @@ export async function createSession(request, env, quote, origin, catalogue = {},
   if (q.error) return { status: q.status || 400, error: q.error };
   const courseId = offerId ? q.courseId : String(body.courseId || "");
 
-  const back = origin + returnPath(offerId ? BF_PATH : body.returnPath);
+  const back = origin + returnPath(offerId ? offerPath(q.offer) : body.returnPath);
   const meta = { course_id: courseId, with_kit: withKit ? "1" : "0", location_id: locationId, items: itemsTag(q) };
   if (offerId) meta.offer = offerId;
   /* Priced at the second-course rate (secondcourse.js): the webhook checks
@@ -258,7 +258,7 @@ function saleFrom(s, catalogue) {
     courseName: offer ? `${offer.title} (Prescheduled workshop)` : (course.name || md.course_id || ""),
     offer: offer ? offer.id : null,
     workshop: offer ? {
-      startsAt: `${offer.date}T${offer.start}`, endsAt: `${offer.date}T${offer.end}`,
+      startsAt: `${offer.date}T${offer.start}`, endsAt: `${offer.date}T${offer.end}`, days: workshopDays(offer),
       text: `${whenText(offer)}${studio ? ", " + studio : ""}`,
     } : null,
     withKit: md.with_kit === "1",
@@ -325,10 +325,13 @@ function checkAgainstQuote(sale, quote, catalogue) {
 async function bookWorkshop(env, sale, bookingConfig) {
   if (!sale.workshop || !env.ENROLMENTS) return;
   try {
-    await recordWorkshop(env.ENROLMENTS, bookingConfig, {
-      courseId: sale.courseId, locationId: sale.locationId, start: sale.workshop.startsAt, end: sale.workshop.endsAt,
-      email: sale.payerEmail, name: sale.payerName, note: `Prescheduled workshop (${sale.offer})`,
-    });
+    /* One booking per day the workshop runs (most run one day). */
+    for (const d of sale.workshop.days || [{ start: sale.workshop.startsAt, end: sale.workshop.endsAt }]) {
+      await recordWorkshop(env.ENROLMENTS, bookingConfig, {
+        courseId: sale.courseId, locationId: sale.locationId, start: d.start, end: d.end,
+        email: sale.payerEmail, name: sale.payerName, note: `Prescheduled workshop (${sale.offer})`,
+      });
+    }
   } catch (e) {
     console.error("workshop paid but not booked:", sale.sessionId, e.message);
   }

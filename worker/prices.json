@@ -441,5 +441,232 @@
         "kit": true
       }
     ]
-  }
+  },
+  "workshops": [
+    {
+      "id": "cls-2026-12-08-waxing-stc",
+      "courseId": "crs-basic-body-waxing",
+      "title": "Basic Body Waxing",
+      "date": "2026-12-08",
+      "endDate": null,
+      "start": "15:00",
+      "end": "19:00",
+      "price": 300,
+      "locations": [
+        "loc-stc"
+      ],
+      "kit": true,
+      "ends": "2026-12-08T20:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-11-microderm-stc",
+      "courseId": "crs-microdermabrasion-and-facial-training",
+      "title": "Microdermabrasion & Facial Training",
+      "date": "2026-12-11",
+      "endDate": null,
+      "start": "10:00",
+      "end": "14:00",
+      "price": 400,
+      "locations": [
+        "loc-stc"
+      ],
+      "kit": true,
+      "ends": "2026-12-11T15:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-11-threading-stc",
+      "courseId": "crs-threading",
+      "title": "Threading",
+      "date": "2026-12-11",
+      "endDate": null,
+      "start": "15:00",
+      "end": "19:00",
+      "price": 250,
+      "locations": [
+        "loc-stc"
+      ],
+      "kit": true,
+      "ends": "2026-12-11T20:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-15-threading-stc",
+      "courseId": "crs-threading",
+      "title": "Threading",
+      "date": "2026-12-15",
+      "endDate": null,
+      "start": "10:00",
+      "end": "14:00",
+      "price": 250,
+      "locations": [
+        "loc-stc"
+      ],
+      "kit": true,
+      "ends": "2026-12-15T15:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-15-threading-rch",
+      "courseId": "crs-threading",
+      "title": "Threading",
+      "date": "2026-12-15",
+      "endDate": null,
+      "start": "10:00",
+      "end": "14:00",
+      "price": 250,
+      "locations": [
+        "loc-rch"
+      ],
+      "kit": true,
+      "ends": "2026-12-15T15:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-15-facial-rch",
+      "courseId": "crs-facial-training",
+      "title": "Facial Training",
+      "date": "2026-12-15",
+      "endDate": null,
+      "start": "10:00",
+      "end": "15:00",
+      "price": 400,
+      "locations": [
+        "loc-rch"
+      ],
+      "kit": true,
+      "ends": "2026-12-15T15:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-17-teeth-stc",
+      "courseId": "crs-teeth-whitening-training",
+      "title": "Teeth Whitening Training",
+      "date": "2026-12-17",
+      "endDate": null,
+      "start": "10:00",
+      "end": "14:00",
+      "price": 400,
+      "locations": [
+        "loc-stc"
+      ],
+      "kit": true,
+      "ends": "2026-12-17T15:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-17-teeth-rch",
+      "courseId": "crs-teeth-whitening-training",
+      "title": "Teeth Whitening Training",
+      "date": "2026-12-17",
+      "endDate": null,
+      "start": "10:00",
+      "end": "14:00",
+      "price": 400,
+      "locations": [
+        "loc-rch"
+      ],
+      "kit": true,
+      "ends": "2026-12-17T15:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-18-grand-master-nail-nf",
+      "courseId": "crs-grand-master-nail-technician-acrylic-gel-tips",
+      "title": "Grand Master Nail Technician (Acrylic, Gel, Tips)",
+      "date": "2026-12-18",
+      "endDate": "2026-12-20",
+      "start": "09:00",
+      "end": "17:00",
+      "price": 1500,
+      "locations": [
+        "loc-nf"
+      ],
+      "kit": true,
+      "ends": "2026-12-18T14:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-29-lamination-stc",
+      "courseId": "crs-eyebrow-lamination-wax-and-tint",
+      "title": "Eyebrow Lamination, Wax & Tint",
+      "date": "2026-12-29",
+      "endDate": null,
+      "start": "10:00",
+      "end": "15:00",
+      "price": 400,
+      "locations": [
+        "loc-stc"
+      ],
+      "kit": true,
+      "ends": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "cls-2026-12-29-lamination-rch",
+      "courseId": "crs-eyebrow-lamination-wax-and-tint",
+      "title": "Eyebrow Lamination, Wax & Tint",
+      "date": "2026-12-29",
+      "endDate": null,
+      "start": "10:00",
+      "end": "15:00",
+      "price": 400,
+      "locations": [
+        "loc-rch"
+      ],
+      "kit": true,
+      "ends": "2026-12-29T15:00:00Z"
+    },
+    {
+      "id": "cls-2027-01-05-sugaring-stc",
+      "courseId": "crs-basic-body-sugaring",
+      "title": "Basic Body Sugaring",
+      "date": "2027-01-05",
+      "endDate": null,
+      "start": "10:00",
+      "end": "15:00",
+      "price": 400,
+      "locations": [
+        "loc-stc"
+      ],
+      "kit": true,
+      "ends": "2027-01-05T15:00:00Z"
+    },
+    {
+      "id": "cls-2027-01-05-sugaring-rch",
+      "courseId": "crs-basic-body-sugaring",
+      "title": "Basic Body Sugaring",
+      "date": "2027-01-05",
+      "endDate": null,
+      "start": "10:00",
+      "end": "15:00",
+      "price": 400,
+      "locations": [
+        "loc-rch"
+      ],
+      "kit": true,
+      "ends": "2027-01-05T15:00:00Z"
+    },
+    {
+      "id": "cls-2027-01-09-spray-tan-stc",
+      "courseId": "crs-spray-tan",
+      "title": "Spray Tan",
+      "date": "2027-01-09",
+      "endDate": null,
+      "start": "10:00",
+      "end": "15:00",
+      "price": 500,
+      "locations": [
+        "loc-stc"
+      ],
+      "kit": true,
+      "ends": "2027-01-09T15:00:00Z"
+    },
+    {
+      "id": "cls-2027-01-09-spray-tan-rch",
+      "courseId": "crs-spray-tan",
+      "title": "Spray Tan",
+      "date": "2027-01-09",
+      "endDate": null,
+      "start": "10:00",
+      "end": "15:00",
+      "price": 500,
+      "locations": [
+        "loc-rch"
+      ],
+      "kit": true,
+      "ends": "2027-01-09T15:00:00Z"
+    }
+  ]
 }

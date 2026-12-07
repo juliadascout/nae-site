@@ -1,15 +1,20 @@
 {
-  "_comment": "Upcoming dated classes (Kalleigh's 12-day schedule, NAE TEAM chat, Dec 2026). One list: the /classes/ page and the booking timeslots both read it. Times are Ontario wall clock. A class with no studio or no times yet (studio or start null) is kept here but not published until it is filled in. Studio ids are nae-data location ids. 'promo' is the price Kalleigh listed; it is NOT shown or charged anywhere until checkout can charge it (see the classes page note in build.py).",
+  "_comment": "Upcoming dated classes (Kalleigh's 12-day schedule, NAE TEAM chat, Dec 2026; studios and times confirmed by Kalleigh 6 Dec). One list: the /classes/ page, the booking timeslots and the prescheduled-workshop checkout all read it. Times are Ontario wall clock; a class with endDate runs every day from date to endDate at the same times. A class with no studio or no times yet (studio or start null) is kept here but not published until it is filled in. Studio ids are nae-data location ids. 'promo' is the price Kalleigh listed: 'Reserve My Spot' on /classes/ charges it (worker/blackfriday.js offers), until the class starts. Classes Kalleigh listed as 'STC / Richmond Hill' run at both studios at the same times, one row each.",
   "classes": [
     { "id": "cls-2026-12-08-waxing-stc", "courseId": "crs-basic-body-waxing", "studio": "loc-stc", "date": "2026-12-08", "start": "15:00", "end": "19:00", "promo": 300 },
     { "id": "cls-2026-12-11-microderm-stc", "courseId": "crs-microdermabrasion-and-facial-training", "studio": "loc-stc", "date": "2026-12-11", "start": "10:00", "end": "14:00", "promo": 400 },
     { "id": "cls-2026-12-11-threading-stc", "courseId": "crs-threading", "studio": "loc-stc", "date": "2026-12-11", "start": "15:00", "end": "19:00", "promo": 250 },
-    { "id": "cls-2026-12-15-threading", "courseId": "crs-threading", "studio": null, "date": "2026-12-15", "start": "10:00", "end": "14:00", "promo": 250, "toConfirm": "St. Catharines or Richmond Hill" },
+    { "id": "cls-2026-12-15-threading-stc", "courseId": "crs-threading", "studio": "loc-stc", "date": "2026-12-15", "start": "10:00", "end": "14:00", "promo": 250 },
+    { "id": "cls-2026-12-15-threading-rch", "courseId": "crs-threading", "studio": "loc-rch", "date": "2026-12-15", "start": "10:00", "end": "14:00", "promo": 250 },
     { "id": "cls-2026-12-15-facial-rch", "courseId": "crs-facial-training", "studio": "loc-rch", "date": "2026-12-15", "start": "10:00", "end": "15:00", "promo": 400 },
-    { "id": "cls-2026-12-17-teeth", "courseId": "crs-teeth-whitening-training", "studio": null, "date": "2026-12-17", "start": "10:00", "end": "14:00", "promo": 400, "toConfirm": "Richmond Hill and/or St. Catharines" },
-    { "id": "cls-2026-12-18-grand-master-nail-nf", "courseId": "crs-grand-master-nail-technician-acrylic-gel-tips", "studio": "loc-nf", "date": "2026-12-18", "endDate": "2026-12-20", "start": null, "end": null, "promo": 1500, "toConfirm": "daily start and end times" },
-    { "id": "cls-2026-12-29-lamination", "courseId": "crs-eyebrow-lamination-wax-and-tint", "studio": null, "date": "2026-12-29", "start": "10:00", "end": "15:00", "promo": 400, "toConfirm": "St. Catharines and/or Richmond Hill" },
-    { "id": "cls-2027-01-05-sugaring", "courseId": "crs-basic-body-sugaring", "studio": null, "date": "2027-01-05", "start": "10:00", "end": "15:00", "promo": 400, "toConfirm": "Richmond Hill and/or St. Catharines" },
-    { "id": "cls-2027-01-09-spray-tan", "courseId": "crs-spray-tan", "studio": null, "date": "2027-01-09", "start": "10:00", "end": "15:00", "promo": 500, "toConfirm": "St. Catharines and/or Richmond Hill" }
+    { "id": "cls-2026-12-17-teeth-stc", "courseId": "crs-teeth-whitening-training", "studio": "loc-stc", "date": "2026-12-17", "start": "10:00", "end": "14:00", "promo": 400 },
+    { "id": "cls-2026-12-17-teeth-rch", "courseId": "crs-teeth-whitening-training", "studio": "loc-rch", "date": "2026-12-17", "start": "10:00", "end": "14:00", "promo": 400 },
+    { "id": "cls-2026-12-18-grand-master-nail-nf", "courseId": "crs-grand-master-nail-technician-acrylic-gel-tips", "studio": "loc-nf", "date": "2026-12-18", "endDate": "2026-12-20", "start": "09:00", "end": "17:00", "promo": 1500 },
+    { "id": "cls-2026-12-29-lamination-stc", "courseId": "crs-eyebrow-lamination-wax-and-tint", "studio": "loc-stc", "date": "2026-12-29", "start": "10:00", "end": "15:00", "promo": 400 },
+    { "id": "cls-2026-12-29-lamination-rch", "courseId": "crs-eyebrow-lamination-wax-and-tint", "studio": "loc-rch", "date": "2026-12-29", "start": "10:00", "end": "15:00", "promo": 400 },
+    { "id": "cls-2027-01-05-sugaring-stc", "courseId": "crs-basic-body-sugaring", "studio": "loc-stc", "date": "2027-01-05", "start": "10:00", "end": "15:00", "promo": 400 },
+    { "id": "cls-2027-01-05-sugaring-rch", "courseId": "crs-basic-body-sugaring", "studio": "loc-rch", "date": "2027-01-05", "start": "10:00", "end": "15:00", "promo": 400 },
+    { "id": "cls-2027-01-09-spray-tan-stc", "courseId": "crs-spray-tan", "studio": "loc-stc", "date": "2027-01-09", "start": "10:00", "end": "15:00", "promo": 500 },
+    { "id": "cls-2027-01-09-spray-tan-rch", "courseId": "crs-spray-tan", "studio": "loc-rch", "date": "2027-01-09", "start": "10:00", "end": "15:00", "promo": 500 }
   ]
 }
