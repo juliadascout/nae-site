@@ -1,0 +1,33 @@
+{
+ "slug": "krystal",
+ "order": 8,
+ "name": "Krystal",
+ "title": "Instructor: spray tanning",
+ "card_label": "Spray tan instructor",
+ "intro": "Krystal brings more than ten years of teaching experience and a background in health and wellness to NAE's spray tanning course.",
+ "description": "Krystal, NAE spray tanning instructor at St. Catharines and Richmond Hill.",
+ "cta_line": "See the spray tanning course Krystal teaches.",
+ "sections": [
+  {
+   "id": "about",
+   "heading": "About Krystal",
+   "status": "approved",
+   "source": "Kalleigh's texts to Julia, 6-7 Dec 2026: Krystal's own bio (7 Dec), put in the third person; courses and studios (6 Dec).",
+   "body": [
+    "A graduate of Laurentian University and Niagara College, Krystal brings a strong foundation in health, wellness and client-centred care to her teaching.",
+    "Her industry experience lets her connect classroom learning to real-world practice, with an emphasis on professionalism and exceptional client service. With over ten years of teaching experience, she creates an engaging, supportive place to learn for the next generation of aesthetics professionals."
+   ]
+  },
+  {
+   "id": "experience",
+   "heading": "What Krystal teaches",
+   "status": "approved",
+   "source": "Kalleigh's texts to Julia, 6-7 Dec 2026 (6 Dec): 'Krystal does spray tan stc or Richmond hill'.",
+   "list": [
+    "Spray tanning, at St. Catharines and Richmond Hill"
+   ]
+  }
+ ],
+ "cta_href": "/courses/spray-tan/",
+ "about": "Added 7 Dec 2026 from Kalleigh's texts ('the team page needs the team'). Photo goes in content/media.json under people.krystal; until then the card shows an initial."
+}

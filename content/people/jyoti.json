@@ -1,0 +1,23 @@
+{
+ "slug": "jyoti",
+ "order": 9,
+ "name": "Jyoti",
+ "title": "Instructor: threading",
+ "card_label": "Threading instructor",
+ "intro": "Jyoti teaches NAE's threading course at our St. Catharines studio.",
+ "description": "Jyoti, NAE threading instructor in St. Catharines.",
+ "cta_line": "See the threading course Jyoti teaches.",
+ "sections": [
+  {
+   "id": "experience",
+   "heading": "What Jyoti teaches",
+   "status": "approved",
+   "source": "Kalleigh's texts to Julia, 6-7 Dec 2026: 'Jyoti threading instructor St.Catharines' (7 Dec).",
+   "list": [
+    "Threading, at St. Catharines"
+   ]
+  }
+ ],
+ "cta_href": "/courses/threading/",
+ "about": "Added 7 Dec 2026 from Kalleigh's texts ('the team page needs the team'). Photo goes in content/media.json under people.jyoti; until then the card shows an initial."
+}
