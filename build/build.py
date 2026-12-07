@@ -1077,7 +1077,10 @@ def hero_media():
                 f'</figure>' + HERO_VIDEO_JS)
     return f'<figure class="hero-media"><img src="{poster}" alt="{alt}" decoding="async"></figure>'
 
-HOME_HIDDEN_STUDIOS = {"loc-nf", "loc-kw"}
+# Not listed on the home page or the Locations page (Julia, 7 Dec 2026): NAE
+# is moving to pop-ups at the instructors' own salons. Their pages stay, and
+# the Niagara Falls pop-ups are still booked under loc-nf.
+UNLISTED_STUDIOS = {"loc-nf", "loc-kw"}
 
 def team_people():
     """The real team from content/media.json, in the order listed. Empty until
@@ -1111,7 +1114,7 @@ def page_home():
     # Julia, 7 Dec 2026: NAE is moving to pop-ups at the instructors' own salons,
     # so the home page lists only St. Catharines and Richmond Hill. The other
     # studios keep their own pages; only the home page leaves them out.
-    home_locs = [l for l in LOCS if l["id"] not in HOME_HIDDEN_STUDIOS]
+    home_locs = [l for l in LOCS if l["id"] not in UNLISTED_STUDIOS]
     home_open = [l for l in home_locs if l["status"] == "open"]
     locs = "".join(
         f'<a class="lcard" href="/locations/{slugify(l["name"])}/">{card_ph(l)}'
@@ -1238,7 +1241,7 @@ def page_locations():
         f'{"Now enrolling" if l["status"]=="open" else "Coming soon"}</p><h2>{E(l["name"])}</h2>'
         f'<p>{E(l["region"])}</p><p style="margin-top:auto;padding-top:.5rem">'
         f'{str(len(loc_courses(l))) + " courses taught here" if l["status"]=="open" else "Join the waiting list"}</p>'
-        f'</div></a>' for l in LOCS)
+        f'</div></a>' for l in LOCS if l["id"] not in UNLISTED_STUDIOS)
     return ("/locations/", f"Locations | {SITE['short']}",
             "Our studios across Niagara Region and York Region.",
             f'<div class="wrap pad"><p class="eyebrow">Studios</p><h1 style="margin-bottom:.7rem">Locations</h1>'
