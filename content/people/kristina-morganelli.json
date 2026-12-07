@@ -1,0 +1,36 @@
+{
+ "slug": "kristina-morganelli",
+ "order": 6,
+ "name": "Kristina Morganelli",
+ "title": "Instructor: waxing, facials, microdermabrasion and makeup",
+ "card_label": "Skin, waxing & makeup instructor",
+ "intro": "Kristina owns Kristina's Kolours, a beauty bar in Niagara, and teaches NAE's waxing, facial, microdermabrasion and makeup courses.",
+ "description": "Kristina Morganelli, NAE instructor for waxing, facials, microdermabrasion and makeup.",
+ "cta_line": "See the courses Kristina teaches.",
+ "sections": [
+  {
+   "id": "about",
+   "heading": "About Kristina",
+   "status": "approved",
+   "source": "Kalleigh's texts to Julia, 6-7 Dec 2026: 'Kristina Morganelli owner of Kristina's Kolours beauty bar in Niagara' (7 Dec); courses and studios (6 Dec).",
+   "body": [
+    "Kristina owns and runs Kristina's Kolours, a beauty bar in Niagara, so students learn from someone who serves paying clients every week.",
+    "She teaches at our St. Catharines studio and at our Niagara pop-ups."
+   ]
+  },
+  {
+   "id": "experience",
+   "heading": "What Kristina teaches",
+   "status": "approved",
+   "source": "Kalleigh's texts to Julia, 6-7 Dec 2026 (6 Dec).",
+   "list": [
+    "Waxing",
+    "Facials",
+    "Microdermabrasion",
+    "Makeup"
+   ]
+  }
+ ],
+ "cta_href": "/courses/",
+ "about": "Added 7 Dec 2026 from Kalleigh's texts ('the team page needs the team'). Photo goes in content/media.json under people.kristina-morganelli; until then the card shows an initial."
+}

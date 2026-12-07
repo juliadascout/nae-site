@@ -1,0 +1,23 @@
+{
+ "slug": "naima-saeed",
+ "order": 10,
+ "name": "Naima Saeed",
+ "title": "Instructor: threading",
+ "card_label": "Threading instructor",
+ "intro": "Naima teaches NAE's threading course at our St. Catharines studio.",
+ "description": "Naima Saeed, NAE threading instructor in St. Catharines.",
+ "cta_line": "See the threading course Naima teaches.",
+ "sections": [
+  {
+   "id": "experience",
+   "heading": "What Naima teaches",
+   "status": "approved",
+   "source": "Kalleigh's texts to Julia, 6-7 Dec 2026: 'Naima Threading' (7 Dec), 'Naima stc' (6 Dec).",
+   "list": [
+    "Threading, at St. Catharines"
+   ]
+  }
+ ],
+ "cta_href": "/courses/threading/",
+ "about": "Added 7 Dec 2026 from Kalleigh's texts ('the team page needs the team'). Photo goes in content/media.json under people.naima-saeed; until then the card shows an initial."
+}

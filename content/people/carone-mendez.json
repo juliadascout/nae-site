@@ -1,0 +1,37 @@
+{
+ "slug": "carone-mendez",
+ "order": 7,
+ "name": "Carone Mendez",
+ "title": "Instructor: lashes, waxing and hair",
+ "card_label": "Lash, waxing & hair instructor",
+ "intro": "Carone owns Carone's Beautique, a lash and beauty bar in St. Catharines, and teaches NAE's lash, waxing, braiding and sew-in courses.",
+ "description": "Carone Mendez, NAE instructor for lashes, lash lift and tint, waxing, braids and sew-in weaves.",
+ "cta_line": "See the courses Carone teaches.",
+ "sections": [
+  {
+   "id": "about",
+   "heading": "About Carone",
+   "status": "approved",
+   "source": "Kalleigh's texts to Julia, 6-7 Dec 2026: 'Carone owner of Carone's Beautique in St.Catharines lashed and beauty bar' (7 Dec); courses and studios (6 Dec).",
+   "body": [
+    "Carone owns Carone's Beautique, a lash and beauty bar in St. Catharines.",
+    "She teaches at our St. Catharines studio and hosts NAE pop-up workshops at her own salon."
+   ]
+  },
+  {
+   "id": "experience",
+   "heading": "What Carone teaches",
+   "status": "approved",
+   "source": "Kalleigh's texts to Julia, 6-7 Dec 2026 (6 Dec).",
+   "list": [
+    "Classic, volume and Russian volume lashes",
+    "Lash lift and tint",
+    "Waxing",
+    "Braids",
+    "Sew-in weaves"
+   ]
+  }
+ ],
+ "cta_href": "/courses/",
+ "about": "Added 7 Dec 2026 from Kalleigh's texts ('the team page needs the team'). Photo goes in content/media.json under people.carone-mendez; until then the card shows an initial."
+}
