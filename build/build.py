@@ -1044,16 +1044,20 @@ def card_ph(l):
     # adds nothing to read aloud.
     return f'<div class="ph ph-img"><img src="{src}" alt="" loading="lazy" decoding="async"></div>'
 
-# The video plays only where it should: not for anyone who asked their device for
-# less motion or to save data, and not on a phone screen, where the still is
-# shown instead. Where it will not play and there is no still, the first frame
-# is shown with controls, so the spot is never an empty box.
+# The home video plays the way it does on naeinc.ca: on its own, muted and
+# looping, with an Unmute button for its sound. Phones get the lighter export.
+# It does not play for anyone who asked their device for less motion or to
+# save data; they see the still, and the first frame with controls if there is
+# no still, so the spot is never an empty box.
 HERO_VIDEO_JS = ('\n<script>(function(){var v=document.querySelector("video[data-src]");if(!v)return;'
   'var mm=function(q){return window.matchMedia&&matchMedia(q).matches};'
-  'var c=navigator.connection||{};'
-  'var play=!mm("(prefers-reduced-motion: reduce)")&&!c.saveData&&mm("(min-width: 700px)");'
-  'if(play){v.src=v.dataset.src;v.autoplay=true;var p=v.play();if(p&&p.catch)p.catch(function(){v.controls=true})}'
-  'else if(!v.poster){v.preload="metadata";v.src=v.dataset.src;v.controls=true}'
+  'var c=navigator.connection||{};var b=v.parentNode.querySelector(".hv-mute");'
+  'var src=(!mm("(min-width: 700px)")&&v.dataset.srcPhone)||v.dataset.src;'
+  'var play=!mm("(prefers-reduced-motion: reduce)")&&!c.saveData;'
+  'if(play){v.src=src;v.autoplay=true;var p=v.play();if(p&&p.catch)p.catch(function(){v.controls=true;if(b)b.hidden=true});'
+  'if(b){b.hidden=false;b.addEventListener("click",function(){v.muted=!v.muted;if(!v.muted)v.play();'
+  'b.textContent=v.muted?"Unmute":"Mute";b.setAttribute("aria-pressed",String(!v.muted))})}}'
+  'else if(!v.poster){v.preload="metadata";v.src=src;v.controls=true}'
   '})();</script>')
 
 def hero_media():
@@ -1065,9 +1069,18 @@ def hero_media():
     alt = E(h.get("alt") or "A student training with an NAE trainer")
     if video:
         still = f' poster="{poster}"' if poster else ""
+        phone = media_url(h.get("video_phone"), "video")
+        phone = f' data-src-phone="{phone}"' if phone else ""
         return (f'<figure class="hero-media"><video muted loop playsinline preload="none"{still} '
-                f'aria-label="{alt}" data-src="{video}"></video></figure>' + HERO_VIDEO_JS)
+                f'aria-label="{alt}" data-src="{video}"{phone}></video>'
+                f'<button type="button" class="hv-mute" aria-pressed="false" hidden>Unmute</button>'
+                f'</figure>' + HERO_VIDEO_JS)
     return f'<figure class="hero-media"><img src="{poster}" alt="{alt}" decoding="async"></figure>'
+
+# Not listed on the home page or the Locations page (Julia, 7 Dec 2026): NAE
+# is moving to pop-ups at the instructors' own salons. Their pages stay, and
+# the Niagara Falls pop-ups are still booked under loc-nf.
+UNLISTED_STUDIOS = {"loc-nf", "loc-kw"}
 
 def team_people():
     """The real team from content/media.json, in the order listed. Empty until
@@ -1098,33 +1111,46 @@ def page_home():
         f'{"" if len(subs[k])==1 else "s"}</p>'
         f'<h3>{E(label)}</h3><p>From {money(min(c["price"] for c in subs[k]))}</p></a>'
         for k, label in SUBJECTS if subs.get(k))
+    # Julia, 7 Dec 2026: NAE is moving to pop-ups at the instructors' own salons,
+    # so the home page lists only St. Catharines and Richmond Hill. The other
+    # studios keep their own pages; only the home page leaves them out.
+    home_locs = [l for l in LOCS if l["id"] not in UNLISTED_STUDIOS]
+    home_open = [l for l in home_locs if l["status"] == "open"]
     locs = "".join(
         f'<a class="lcard" href="/locations/{slugify(l["name"])}/">{card_ph(l)}'
         f'<div class="bd"><p class="lbadge">'
         f'{"Now enrolling" if l["status"]=="open" else "Coming soon"}</p>'
-        f'<h3>{E(l["name"])}</h3><p>{E(l["region"])}</p></div></a>' for l in LOCS)
+        f'<h3>{E(l["name"])}</h3><p>{E(l["region"])}</p></div></a>' for l in home_locs)
     media = hero_media()
     body = f"""<div class="wrap hero{' has-media' if media else ''}"><div class="hero-copy">
   <p class="eyebrow">Hands-on beauty training &middot; Ontario</p>
   <h1>Learn by doing,<br>with a trainer beside you.</h1>
   <p class="lede">{len(COURSES)} courses in {E(subject_sentence())}.
-    {len(OPEN)} studios open across Niagara and York Region. Every course finishes with a certificate
+    {len(home_open)} studios open across Niagara and York Region. Every course finishes with a certificate
     of completion, and kits are always optional.</p>
   <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.6rem">
     <a class="btn btn-p" href="/courses/">Browse courses</a>
-    <a class="btn btn-g" href="/locations/">Find a studio</a></div>
+    <a class="btn btn-g" href="{SITE['booking']}" rel="noopener">Book a call</a></div>
+  <p class="hero-call">Questions? Call <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a></p>
   <div class="stats">
     <div><b class="tnum">{len(COURSES)}</b><span>Courses</span></div>
-    <div><b class="tnum">{len(OPEN)}</b><span>Studios open</span></div>
+    <div><b class="tnum">{len(home_open)}</b><span>Studios open</span></div>
     <div><b class="tnum">{len(AREAS)}</b><span>Areas served</span></div>
     <div><b class="tnum">{hours_span()}</b><span>Hours per course</span></div></div>
   </div>{media}
 </div>
-{video_card(_video(home=True), '<div class="wrap pad"><div class="card c-video">{}</div></div>')}
+<div class="wrap"><div class="cta"><div><strong>Upcoming prescheduled workshops</strong>
+  <span>Set dates at our studios, at workshop prices. Reserve a spot online.</span></div>
+  <div class="ctab"><a class="btn btn-p" href="{promo_classes()}">See the dates</a></div></div></div>
 <div class="wrap pad"><p class="eyebrow">Pick a subject</p>
   <h2 style="margin-bottom:1.4rem">What do you want to learn?</h2><div class="grid3">{tiles}</div></div>
+{video_card(_video(home=True), '<div class="wrap pad"><div class="card c-video">{}</div></div>')}
 <div class="wrap pad"><p class="eyebrow">Where we teach</p>
-  <h2 style="margin-bottom:1.4rem">Our studios</h2><div class="lcards">{locs}</div></div>"""
+  <h2 style="margin-bottom:1.4rem">Our studios</h2><div class="lcards">{locs}</div></div>
+<div class="wrap pad"><div class="cta"><div><strong>Not sure which course fits?</strong>
+  <span>Book a call with our team, or send us a question and we will get back to you.</span></div>
+  <div class="ctab"><a class="btn btn-p" href="{SITE['booking']}" rel="noopener">Book a call</a>
+  <a class="btn btn-g" href="/contact/#ask">Ask a question</a></div></div></div>"""
     body += ld(ld_org(full=True),
                {"@type": "WebSite", "name": SITE["legal"], "url": SITE["url"] + "/"})
     desc = (f"{subject_sentence().capitalize()} courses across {len(OPEN)} Ontario studios. "
@@ -1215,7 +1241,7 @@ def page_locations():
         f'{"Now enrolling" if l["status"]=="open" else "Coming soon"}</p><h2>{E(l["name"])}</h2>'
         f'<p>{E(l["region"])}</p><p style="margin-top:auto;padding-top:.5rem">'
         f'{str(len(loc_courses(l))) + " courses taught here" if l["status"]=="open" else "Join the waiting list"}</p>'
-        f'</div></a>' for l in LOCS)
+        f'</div></a>' for l in LOCS if l["id"] not in UNLISTED_STUDIOS)
     return ("/locations/", f"Locations | {SITE['short']}",
             "Our studios across Niagara Region and York Region.",
             f'<div class="wrap pad"><p class="eyebrow">Studios</p><h1 style="margin-bottom:.7rem">Locations</h1>'

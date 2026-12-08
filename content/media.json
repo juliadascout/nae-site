@@ -1,9 +1,11 @@
 {
   "about": "Photos and video on the website. Put each file in assets/media/ and write its path here, starting media/ (for example media/studios/richmond-hill-wide.jpg). A spot left empty, or naming a file that is not there yet, keeps the placeholder the page shows today. The build prints what it used. See README, 'Photos and video'.",
   "home": {
-    "video": "",
-    "poster": "media/studios/richmond-hill-wide.jpg",
-    "alt": "The Richmond Hill studio: hair stations, a nail table and a shampoo basin"
+    "video": "media/videos/nae-intro-1280.mp4",
+    "video_phone": "media/videos/nae-intro-640.mp4",
+    "poster": "media/videos/nae-intro-poster.jpg",
+    "alt": "NAE intro video",
+    "note": "NAE-Website-Intro_-v2.mp4, the intro video on naeinc.ca's home page (Julia, 7 Dec 2026). Exported at 1280 px for desktop and 640 px for phones; the poster is its 'Make it your career.' frame."
   },
   "studios": {
     "richmond-hill": {
