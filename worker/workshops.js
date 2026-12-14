@@ -24,7 +24,9 @@ import { workshopDays, whenText } from "./blackfriday.js";
    them (listWorkshops), and administrators and staff save or remove them
    (saveWorkshop, removeWorkshop). Moving a workshop that students have paid
    for moves their booked sessions with it and emails each of them, the same
-   "changed" email as a moved session. */
+   "changed" email as a moved session. reason "minimum": it moves because it
+   didn't reach 2 students, and their email says so (the 2-student minimum,
+   below). */
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -49,6 +51,13 @@ const SCHEMA = [
      updated_by  TEXT                  -- account email of the last edit; null = as first built
    )`,
   "CREATE INDEX IF NOT EXISTS workshops_date ON workshops(date)",
+  /* The 2-student minimum (Julia, 14 Dec 2026): a workshop someone chose to
+     run anyway, so the daily check stops flagging it. */
+  `CREATE TABLE IF NOT EXISTS workshop_minimum (
+     id             TEXT PRIMARY KEY,    -- workshops.id
+     run_anyway_at  TEXT NOT NULL,
+     run_anyway_by  TEXT
+   )`,
 ];
 
 /* Made and seeded once per database per Worker instance. */
@@ -151,6 +160,9 @@ function cardDay(k) {
   return `${fmt(k.date, { month: "long", day: "numeric" })} to ${same ? String(+k.endDate.slice(8)) : fmt(k.endDate, { month: "long", day: "numeric" })}`;
 }
 
+/* Under each Reserve My Spot button (build.py MIN_SHORT, the 2-student minimum). */
+const MIN_SHORT = "Runs with at least 2 students.";
+
 /* The cards build.py page_classes makes, from the live list. */
 export function liveCards(catalogue, rows, today = torontoNow().slice(0, 10),
   empty = "No dated classes are open right now. New dates are added here as they are set.") {
@@ -171,7 +183,8 @@ export function liveCards(catalogue, rows, today = torontoNow().slice(0, 10),
         <input type="hidden" data-studio value="${E(k.studio)}">
         ${kit}
         <button class="btn btn-p bf-go" type="button" data-go>Reserve My Spot</button>
-        <a class="bf-more" href="/courses/${E(c.slug)}/">About this course</a>`
+        <a class="bf-more" href="/courses/${E(c.slug)}/">About this course</a>
+        <p class="bf-min">${E(MIN_SHORT)}</p>`
         : `<p class="bf-price"><b class="tnum">${money(c.price)}</b> <span>+ HST</span></p>
         <a class="btn btn-p" href="/courses/${E(c.slug)}/">Enrol in this course</a>`;
       return `<article class="card bf-card" data-until="${E(k.endDate || k.date)}"${o ? ` data-offer="${E(k.id)}"` : ""}>
@@ -249,22 +262,27 @@ export async function listWorkshops(c, { scope = null, includeRemoved = false } 
   const rows = await readWorkshops(db(c), seedOf(c));
   await ensureTable(db(c));
   const { results } = await db(c).prepare(
-    `SELECT note, COUNT(DISTINCT student_email) AS n FROM class_bookings
-      WHERE status = 'booked' AND note LIKE '%Prescheduled workshop (%' GROUP BY note`,
+    `SELECT note, student_email, max(student_name) AS name FROM class_bookings
+      WHERE status = 'booked' AND note LIKE '%Prescheduled workshop (%' GROUP BY note, student_email`,
   ).all();
-  const count = {};
+  const count = {}, names = {};
   for (const r of results || []) {
     const m = /\(([^)]+)\)$/.exec(r.note || "");
-    if (m) count[m[1]] = (count[m[1]] || 0) + r.n;
+    if (!m) continue;
+    count[m[1]] = (count[m[1]] || 0) + 1;
+    (names[m[1]] = names[m[1]] || []).push(r.name || r.student_email);
   }
+  const anyway = await runAnywayMap(c);
+  const today = torontoNow().slice(0, 10);
   const courses = (c.catalogue && c.catalogue.courses) || {};
   const studios = (c.catalogue && c.catalogue.studios) || {};
   const out = rows.filter((k) => (includeRemoved || !k.removed) && inScope(scope, k)).map((k) => {
     const course = courses[k.courseId] || {};
     const row = { ...k, course: course.name || k.courseId, studioName: (studios[k.studio] || {}).name || "",
-      students: count[k.id] || 0, published: onSite(k) };
-    if (!scope) row.regular = course.price || null;
-    else { delete row.promo; delete row.updatedBy; }
+      students: count[k.id] || 0, published: onSite(k),
+      ...minimumOf(k, count[k.id] || 0, anyway.get(k.id) || null, today) };
+    if (!scope) { row.regular = course.price || null; row.studentNames = names[k.id] || []; }
+    else { delete row.promo; delete row.updatedBy; if (row.runAnyway) delete row.runAnyway.by; }
     return row;
   });
   return {
@@ -310,7 +328,7 @@ const sameDays = (a, b) => workshopDays(a).length === workshopDays(b).length;
    pass no scope for them, and an instructor's scope is refused here too.
    Students already booked move with it: each of their days goes to the same
    day of the new dates, at the new times and studio, and each is emailed. */
-export async function saveWorkshop(c, { workshop, scope = null, actor = "" } = {}) {
+export async function saveWorkshop(c, { workshop, scope = null, actor = "", reason = "" } = {}) {
   if (scope) return no(403, "Only administrators and staff can change prescheduled workshops");
   const w = workshop || {};
   const checked = checkWorkshop(c.catalogue, w);
@@ -348,39 +366,7 @@ export async function saveWorkshop(c, { workshop, scope = null, actor = "" } = {
        updated_at = ?, updated_by = ? WHERE id = ?`,
   ).bind(k.courseId, k.studio, k.date, k.endDate, k.start, k.end, k.venue, k.promo, k.hidden ? 1 : 0, at, by, id).run();
 
-  let moved = 0;
-  if (moves) {
-    const days = workshopDays(k);
-    const room = (c.config && c.config.courses && c.config.courses[k.courseId] && roomsFor(c.config, k.courseId, k.studio)[0] || {}).room || null;
-    const byStudent = new Map();
-    for (const b of booked) {
-      if (!byStudent.has(b.student_email)) byStudent.set(b.student_email, []);
-      byStudent.get(b.student_email).push(b);
-    }
-    for (const list of byStudent.values()) {
-      const after = list.map((b, i) => {
-        const d = days[Math.min(i, days.length - 1)];
-        return { ...b, starts_at: d.start, ends_at: d.end, location_id: k.studio,
-          room: k.studio === b.location_id ? b.room : room };
-      });
-      await db(c).batch(after.map((b) => db(c).prepare(
-        "UPDATE class_bookings SET starts_at = ?, ends_at = ?, location_id = ?, room = ?, decided_by = ?, decided_at = ? WHERE id = ? AND status = 'booked'",
-      ).bind(b.starts_at, b.ends_at, b.location_id, b.room, by, at, b.id)));
-      moved += 1;
-      const r = after[0];
-      const config = c.config || { courses: {} };
-      await tell(c.env, { ctx: c.ctx }, {
-        kind: "changed", name: r.student_name || "", email: r.student_email,
-        course: ((c.catalogue.courses || {})[r.course_id] || {}).name || r.course_id,
-        studio: ((c.catalogue.studios || {})[k.studio] || {}).name || studioName(config, k.studio),
-        sessions: after.map((x) => ({ start: x.starts_at, end: x.ends_at, room: x.room || "",
-          instructor: (x.instructor_id && ((config.instructors || {})[x.instructor_id] || {}).name) || "" })),
-        was: { start: list[0].starts_at, end: list[0].ends_at },
-        workshop: `${whenText(k)}, ${k.venue ? `pop-up at ${k.venue}, ` : ""}${((c.catalogue.studios || {})[k.studio] || {}).name || ""}`,
-        sentAt: at, site: (c.catalogue && c.catalogue.site) || "", seller: (c.catalogue && c.catalogue.seller) || null,
-      });
-    }
-  }
+  const moved = moves ? await moveStudents(c, booked, k, { by, at, minimum: reason === "minimum" }) : 0;
   return { ok: true, workshop: { ...k, id, updatedAt: at, updatedBy: by }, moved, warnings };
 }
 
@@ -399,4 +385,165 @@ export async function removeWorkshop(c, { id, scope = null, actor = "" } = {}) {
   await db(c).prepare("UPDATE workshops SET removed = 1, updated_at = ?, updated_by = ? WHERE id = ?")
     .bind(new Date().toISOString(), text(actor, 254) || "staff", id).run();
   return { ok: true };
+}
+
+/* Moves every student booked into a workshop onto workshop k's days, times
+   and studio, and emails each of them (unless notify is false). Each of a
+   student's days goes to the same day of k. note: their bookings now belong
+   to another workshop (combining), so they are filed under it. */
+async function moveStudents(c, booked, k, { by, at, minimum = false, note = null, notify = true } = {}) {
+  const days = workshopDays(k);
+  const room = (c.config && c.config.courses && c.config.courses[k.courseId] && roomsFor(c.config, k.courseId, k.studio)[0] || {}).room || null;
+  const byStudent = new Map();
+  for (const b of booked) {
+    if (!byStudent.has(b.student_email)) byStudent.set(b.student_email, []);
+    byStudent.get(b.student_email).push(b);
+  }
+  let moved = 0;
+  for (const list of byStudent.values()) {
+    const after = list.map((b, i) => {
+      const d = days[Math.min(i, days.length - 1)];
+      return { ...b, starts_at: d.start, ends_at: d.end, location_id: k.studio,
+        room: k.studio === b.location_id ? b.room : room,
+        note: note ? `${/^TEST /.test(b.note || "") ? "TEST " : ""}${note}` : b.note };
+    });
+    await db(c).batch(after.map((b) => db(c).prepare(
+      "UPDATE class_bookings SET starts_at = ?, ends_at = ?, location_id = ?, room = ?, note = ?, decided_by = ?, decided_at = ? WHERE id = ? AND status = 'booked'",
+    ).bind(b.starts_at, b.ends_at, b.location_id, b.room, b.note, by, at, b.id)));
+    moved += 1;
+    if (notify === false) continue;
+    const r = after[0];
+    const config = c.config || { courses: {} };
+    await tell(c.env, { ctx: c.ctx }, {
+      kind: "changed", name: r.student_name || "", email: r.student_email,
+      course: ((c.catalogue.courses || {})[r.course_id] || {}).name || r.course_id,
+      studio: ((c.catalogue.studios || {})[k.studio] || {}).name || studioName(config, k.studio),
+      sessions: after.map((x) => ({ start: x.starts_at, end: x.ends_at, room: x.room || "",
+        instructor: (x.instructor_id && ((config.instructors || {})[x.instructor_id] || {}).name) || "" })),
+      was: { start: list[0].starts_at, end: list[0].ends_at },
+      workshop: `${whenText(k)}, ${k.venue ? `pop-up at ${k.venue}, ` : ""}${((c.catalogue.studios || {})[k.studio] || {}).name || ""}`,
+      ...(minimum ? { minimum: true } : {}),
+      sentAt: at, site: (c.catalogue && c.catalogue.site) || "", seller: (c.catalogue && c.catalogue.seller) || null,
+    });
+  }
+  return moved;
+}
+
+/* ------------------------------------------- the 2-student minimum
+
+   Julia, 14 Dec 2026: a prescheduled workshop runs with at least 2 students.
+   The apps check every morning (nae-inc worker/minimum.js) and flag one that
+   starts in 3 or 4 days with fewer than that to admin@ and sales@, who
+   choose: combine it with another workshop of the same course, move it,
+   run it anyway, or cancel it. Nothing here happens by itself: a date
+   Kalleigh set only changes when a person picks one of these. */
+
+export const MINIMUM = 2;
+/* Flagged 4 days out, and again 3 days out if nobody has acted. */
+export const FLAG_DAYS = [4, 3];
+
+const dayGap = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 864e5);
+
+async function runAnywayMap(c) {
+  const { results } = await db(c).prepare("SELECT * FROM workshop_minimum").all();
+  return new Map((results || []).map((r) => [r.id, { at: r.run_anyway_at, by: r.run_anyway_by || null }]));
+}
+
+/* Where a workshop stands against the minimum, counting only paid students.
+   The apps add students linked on the Calendar before they flag it.
+   underMinimum: on the website, starting within the next 4 days (today
+   included), short of 2 students, and nobody chose to run it anyway. */
+export function minimumOf(k, students, runAnyway, today) {
+  const daysOut = dayGap(today, k.date);
+  return {
+    minimum: MINIMUM, daysOut, runAnyway: runAnyway ? { ...runAnyway } : null,
+    underMinimum: onSite(k) && daysOut >= 0 && daysOut <= Math.max(...FLAG_DAYS) && students < MINIMUM && !runAnyway,
+  };
+}
+
+const staffOnly = (scope) => (scope ? no(403, "Only administrators and staff can change prescheduled workshops") : null);
+async function liveOne(c, id) {
+  const rows = await readWorkshops(db(c), seedOf(c));
+  return rows.find((x) => x.id === text(id, 40) && !x.removed) || null;
+}
+const whereText = (c, k) => `${whenText(k)}, ${k.venue ? `pop-up at ${k.venue}, ` : ""}${((c.catalogue.studios || {})[k.studio] || {}).name || ""}`;
+
+/* "Run anyway": the check stops flagging it (on = false undoes that). */
+export async function setRunAnyway(c, { id, on = true, scope = null, actor = "" } = {}) {
+  const refused = staffOnly(scope);
+  if (refused) return refused;
+  const k = await liveOne(c, id);
+  if (!k) return no(404, "That workshop isn't there any more");
+  if (on === false) {
+    await db(c).prepare("DELETE FROM workshop_minimum WHERE id = ?").bind(k.id).run();
+    return { ok: true, id: k.id, runAnyway: null };
+  }
+  const at = new Date().toISOString(), by = text(actor, 254) || "staff";
+  await db(c).prepare(
+    `INSERT INTO workshop_minimum (id, run_anyway_at, run_anyway_by) VALUES (?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET run_anyway_at = excluded.run_anyway_at, run_anyway_by = excluded.run_anyway_by`,
+  ).bind(k.id, at, by).run();
+  return { ok: true, id: k.id, runAnyway: { at, by } };
+}
+
+/* "Combine": everyone booked into workshop id moves into workshop into (the
+   same course, another studio or date), is emailed that the two were
+   combined, and id is hidden from the website. Its record stays. */
+export async function combineWorkshop(c, { id, into, scope = null, actor = "", notify = true } = {}) {
+  const refused = staffOnly(scope);
+  if (refused) return refused;
+  const from = await liveOne(c, id);
+  const to = await liveOne(c, into);
+  if (!from) return no(404, "That workshop isn't there any more");
+  if (!to || to.id === from.id) return no(400, "Choose the workshop to combine it with");
+  if (to.courseId !== from.courseId) return no(400, "Only workshops of the same course can be combined");
+  if (!isReady(to) || to.hidden) return no(409, "The workshop you combine it with must be on the website, with a studio and times");
+  if (dayGap(torontoNow().slice(0, 10), to.date) < 0) return no(409, "That workshop has already started");
+  const booked = await bookedIn(c, from.id);
+  const at = new Date().toISOString(), by = text(actor, 254) || "staff";
+  const moved = await moveStudents(c, booked, to, { by, at, minimum: true, note: notes(to.id)[0], notify });
+  await db(c).prepare("UPDATE workshops SET hidden = 1, updated_at = ?, updated_by = ? WHERE id = ?").bind(at, by, from.id).run();
+  return { ok: true, moved, hidden: from.id, into: { id: to.id, when: whereText(c, to) }, emailed: notify !== false && moved > 0 };
+}
+
+/* "Cancel": every student booked into it is cancelled and emailed that it
+   didn't reach 2 students, with a full refund or another date (Julia's
+   choice, 14 Dec 2026). The refund itself is made in Stripe by hand; the
+   answer lists who to refund. The workshop is hidden, not removed, so its
+   record stays. */
+export async function cancelWorkshop(c, { id, scope = null, actor = "", notify = true } = {}) {
+  const refused = staffOnly(scope);
+  if (refused) return refused;
+  const k = await liveOne(c, id);
+  if (!k) return no(404, "That workshop isn't there any more");
+  const booked = await bookedIn(c, k.id);
+  const at = new Date().toISOString(), by = text(actor, 254) || "staff";
+  if (booked.length) {
+    await db(c).batch(booked.map((b) => db(c).prepare(
+      `UPDATE class_bookings SET status = 'cancelled', decided_by = ?, decided_at = ?,
+         note = trim(coalesce(note,'') || ' [cancelled: under the 2-student minimum]') WHERE id = ? AND status = 'booked'`,
+    ).bind(by, at, b.id)));
+  }
+  await db(c).prepare("UPDATE workshops SET hidden = 1, updated_at = ?, updated_by = ? WHERE id = ?").bind(at, by, k.id).run();
+  const byStudent = new Map();
+  for (const b of booked) {
+    if (!byStudent.has(b.student_email)) byStudent.set(b.student_email, []);
+    byStudent.get(b.student_email).push(b);
+  }
+  if (notify !== false) {
+    const config = c.config || { courses: {} };
+    for (const list of byStudent.values()) {
+      const r = list[0];
+      await tell(c.env, { ctx: c.ctx }, {
+        kind: "cancelled", name: r.student_name || "", email: r.student_email, minimum: true,
+        course: ((c.catalogue.courses || {})[r.course_id] || {}).name || r.course_id,
+        studio: ((c.catalogue.studios || {})[k.studio] || {}).name || studioName(config, k.studio),
+        sessions: list.map((x) => ({ start: x.starts_at, end: x.ends_at, room: x.room || "", instructor: "" })),
+        workshop: whereText(c, k),
+        sentAt: at, site: (c.catalogue && c.catalogue.site) || "", seller: (c.catalogue && c.catalogue.seller) || null,
+      });
+    }
+  }
+  return { ok: true, cancelled: byStudent.size, hidden: k.id, emailed: notify !== false && byStudent.size > 0,
+    refund: [...byStudent.values()].map((l) => ({ name: l[0].student_name || "", email: l[0].student_email })) };
 }

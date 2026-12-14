@@ -120,6 +120,13 @@ if SITE["legacy"] == SITE["domain"]:
 SITE["url"] = SITE["domain"] + BASE
 LEGACY = SITE["legacy"]
 
+# The phone number as a tap-to-call link. Most visitors are on a phone, and
+# assets/events.js counts a tap on any tel: link as phone_click - a number left as
+# plain text can be neither tapped nor counted (audit, 14 Dec 2026: 1 phone_click
+# in 4,483 sessions while the number sat as text in the bar on every page).
+_TEL_DIGITS = re.sub(r"\D", "", SITE["phone"])
+TEL = f'<a href="tel:+1{_TEL_DIGITS}">{html.escape(SITE["phone"])}</a>'
+
 # Root-relative addresses in a finished page: any attribute value starting with a
 # single "/", every entry of a srcset, and url(/...) in inline styles.
 _ROOT_ATTR = re.compile(r'(\s(?!srcset=)[\w:.-]+=)(["\'])/(?!/)')
@@ -538,7 +545,8 @@ def shell(title, desc, path, body, canonical=None):
     nav_html = "".join(
         '<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if h == path else '', E(n))
         for n, h in NAV)
-    open_names = " &middot; ".join(E(l["name"]) for l in OPEN)
+    # Only the studios (Julia, 14 Dec 2026: "fix it"); Niagara Falls is pop-ups now.
+    open_names = " &middot; ".join(E(l["name"]) for l in OPEN if l["id"] not in UNLISTED_STUDIOS)
     return f"""<!doctype html>
 <html lang="en-CA"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -597,6 +605,25 @@ def sellable_online(c):
     return c["price"] < CAP_PRICE or bool(c.get("capAck"))
 
 
+def course_deal_note(course):
+    """A sale price for this course (content/holiday.json), under the regular
+    price on its page, inside the deal's own window. Checkout charges it
+    (worker/holiday.js); this only says so before the buyer gets there.
+    The deals are read further down the file, so they are looked up when called."""
+    out = []
+    for d in holiday_live():
+        if d.get("courseId") != course["id"]:
+            continue
+        out.append(f'<p class="deal-note" data-from="{E(d["starts"])}" data-to="{E(d["ends"])}" '
+                   f'style="margin:.5rem 0 0;font-size:.92rem"><strong>{E(deal_tag(d))}: '
+                   f'{money(d["price"])}</strong> + HST until {E(d["endsText"])} '
+                   f'(regular {money(course["price"])}). Taken off at checkout.</p>')
+    if not out:
+        return ""
+    return ("".join(out) + '<script>(function(){var n=new Date().toISOString();'
+            'document.querySelectorAll(".deal-note[data-to]").forEach(function(p){'
+            'if(p.getAttribute("data-to")<=n||p.getAttribute("data-from")>n)p.remove();});})();</script>')
+
 def booking_rail(course=None, location=None):
     price = ""
     # The question form is on the Contact page; from a course, it opens with
@@ -620,7 +647,7 @@ def booking_rail(course=None, location=None):
         price = (f'<div class="price"><b class="tnum">{money(course["price"])}</b><i>CAD</i></div>'
                  f'<p style="font-size:.85rem;color:var(--muted);margin:.25rem 0 0">'
                  f'{"Optional kit " + money(course["kitCost"]) + " &middot; " if course["kitFixed"] else ("Kit options &middot; " if course["hasKit"] else "")}'
-                 f'excludes HST</p><hr class="r">')
+                 f'excludes HST</p>{course_deal_note(course)}<hr class="r">')
     # Where the course can be bought online, paying comes first and the call is
     # the second, outlined action beneath it (Jules, 4 Nov 2026). Where it can't,
     # the call is the only action and keeps the filled button.
@@ -657,10 +684,12 @@ AREAS = [
  ("Elgin Mills","loc-rch","/beauty-school-near-elgin-mills/"),("Bolton","loc-rch","/beauty-school-near-bolton/"),
  ("Pickering","loc-rch","/beauty-school-near-pickering/"),("Oshawa","loc-rch","/beauty-school-near-oshawa/"),
  ("St. Catharines","loc-stc","/beauty-school-near-st-catharines/"),
- ("Niagara Falls","loc-nf","/beauty-school-near-niagara-falls/"),
+ # Niagara Falls and Fort Erie point at St. Catharines: Niagara Falls is no
+ # longer a studio (Julia, 7 and 14 Dec 2026); its pop-ups are listed on /classes/.
+ ("Niagara Falls","loc-stc","/beauty-school-near-niagara-falls/"),
  ("Niagara-on-the-Lake","loc-stc","/beauty-school-near-niagara-on-the-lake/"),
  ("Grimsby","loc-stc","/beauty-school-near-grimsby/"),("Lincoln","loc-stc","/beauty-school-near-lincoln/"),
- ("Fort Erie","loc-nf","/beauty-school-near-fort-erie/"),
+ ("Fort Erie","loc-stc","/beauty-school-near-fort-erie/"),
  ("Port Colborne","loc-stc","/beauty-school-near-port-colborne/"),
  ("Wainfleet","loc-stc","/beauty-school-near-wainfleet/"),("Cayuga","loc-stc","/beauty-school-near-cayuga/"),
  ("Hamilton","loc-stc","/beauty-school-near-hamilton/"),("Stoney Creek","loc-stc","/beauty-school-near-stoney-creek/"),
@@ -1002,6 +1031,12 @@ def page_course(c):
         ld_crumbs(("Courses", "/courses/"), (c["name"], None)))
     return (f"/courses/{c['slug']}/", course_title(c), desc, body)
 
+# Towns where prescheduled workshops run as pop-ups, so "not currently" would be
+# wrong. Kept general (Julia, 14 Dec 2026): no salon or address here.
+POPUP_TOWNS = {"Niagara Falls": 'Sometimes. Prescheduled workshops run in Niagara Falls from time to time: '
+                                'see <a href="/classes/">upcoming classes</a>. Otherwise, Niagara Falls students '
+                                'train at our St. Catharines studio.'}
+
 def page_area(city, locid, path):
     l = next((x for x in LOCS if x["id"] == locid), None)
     if l is None:
@@ -1030,7 +1065,7 @@ def page_area(city, locid, path):
       {E(l['name'])} is open to you.</p>{''.join(crow(c) for c in picks)}</div>
   <div class="card"><h2 style="margin-bottom:.9rem">Questions from {E(city)} students</h2><div class="faq">
     <details open><summary>Do you teach in {E(city)} itself?</summary>
-      <p>Not currently. {E(city)} students train at the {E(l['name'])} studio.</p></details>
+      <p>{POPUP_TOWNS.get(city) or f"Not currently. {E(city)} students train at the {E(l['name'])} studio."}</p></details>
     <details><summary>Are kits included?</summary>
       <p>No. Kits are optional and priced separately from the course fee.</p></details>
     <details><summary>Can I train over consecutive days?</summary>
@@ -1416,7 +1451,7 @@ def page_location(l):
     <hr class="r"><dl class="specs q">
       <div><dt>{'Postal code' if l.get('showAddress')=='postal' else 'Address'}</dt>
         <dd style="font-size:.92rem">{E(addr)}</dd></div>
-      <div><dt>Phone</dt><dd>{E(SITE['phone'])}</dd></div>
+      <div><dt>Phone</dt><dd>{TEL}</dd></div>
       <div><dt>Courses here</dt><dd>{len(cs)} of {len(COURSES)}</dd></div>
       <div><dt>Enrolling</dt><dd>Yes<small>current intake</small></dd></div></dl></div>
   {tour_html}<div class="card"><h2 style="margin-bottom:.35rem">Courses taught here</h2>
@@ -1466,7 +1501,7 @@ def page_areas():
 
 def page_contact():
     rows = "".join(f'<div><dt>{E(l["name"])}</dt><dd style="font-size:.86rem">{E(loc_addr(l))}</dd></div>'
-                   for l in OPEN)
+                   for l in OPEN if l["id"] not in UNLISTED_STUDIOS)
     # A question goes to the Worker (worker/enquiries.js), which keeps it and
     # has every administrator emailed. Only what answering needs is asked for.
     # The empty "website" field is for robots: people never see it, and a form
@@ -1481,7 +1516,7 @@ def page_contact():
       f"""<div class="wrap pad"><div class="two"><div class="stack"><div class="card">
       <p class="eyebrow">Get in touch</p><h1 style="margin-bottom:.8rem">Contact</h1>
       <p class="lede">Ask about any course, or arrange a call.</p><hr class="r">
-      <dl class="specs q"><div><dt>Phone</dt><dd>{E(SITE['phone'])}</dd></div>
+      <dl class="specs q"><div><dt>Phone</dt><dd>{TEL}</dd></div>
       <div><dt>Email</dt><dd style="font-size:.84rem">{E(SITE['email'])}</dd></div>{rows}</dl>
       </div>
       <div class="card" id="ask">
@@ -1582,7 +1617,7 @@ def page_scholarship():
           <div><dt>Apply by</dt><dd>November 30, 2026</dd></div>
           <div class="sch-wide"><dt>How to apply</dt><dd>Please fill out the application below by November 30</dd></div></dl>
         <p class="fine" style="margin-top:.8rem">It takes about 15 minutes. Your answers are saved on this device as you type,
-          so you can come back to finish. Questions? <a href="/contact/">Contact us</a> or call {E(SITE['phone'])}.</p>
+          so you can come back to finish. Questions? <a href="/contact/">Contact us</a> or call {TEL}.</p>
       </div>
 
       <div class="card" id="apply">
@@ -1640,7 +1675,7 @@ def page_scholarship():
           <label class="hp" aria-hidden="true">Leave this empty <input id="sch-website" type="text" tabindex="-1" autocomplete="off"></label>
           <button class="btn btn-p sch-go" type="submit">Submit my application</button>
         </form>
-        <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} or call {E(SITE['phone'])} instead.</p></noscript>
+        <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} or call {TEL} instead.</p></noscript>
         <p class="fine">We use your application to consider you for the scholarship and to contact you about it, and keep it with
           NAE's records. More in our <a href="/privacy/">privacy policy</a>.</p>
       </div>
@@ -1749,29 +1784,45 @@ for _d in HOLIDAY["deals"]:
             raise SystemExit(f"holiday.json: {_d['id']} price {_d['price']} is not below {_c['name']}'s regular {_c['price']}")
     elif not _d.get("off", 0) > 0:
         raise SystemExit(f"holiday.json: {_d['id']} needs either courseId and price, or off")
+    if not (_d.get("day") or _d.get("label")):
+        raise SystemExit(f"holiday.json: {_d['id']} needs a day or a label")
 
 def holiday_live(now=None):
     """Deals not over yet (the page and banner also hide them by the clock)."""
     now = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return [d for d in HOLIDAY["deals"] if d["ends"] > now]
 
+def deal_tag(d):
+    """What a deal is called on the page: its own label (the December Holiday
+    Sale), or its day of the 12 days of Christmas."""
+    return d.get("label") or f"12 days of Christmas, Day {d['day']}"
+
 def holiday_lines():
-    out = []
+    out, labelled = [], {}
     for d in holiday_live():
+        if d.get("label"):
+            # A labelled sale is one banner line, however many courses it covers.
+            labelled.setdefault(d["label"], []).append(d)
+            continue
         if d.get("courseId"):
             c = _BY_ID[d["courseId"]]
-            text = (f"12 days of Christmas, Day {d['day']}: {c['name']} for {money(d['price'])} "
+            text = (f"{deal_tag(d)}: {c['name']} for {money(d['price'])} "
                     f"(regular {money(c['price'])}), until {d['endsText']}.")
             href, cta = f"/courses/{c['slug']}/", "Enrol now"
         else:
-            text = f"12 days of Christmas, Day {d['day']}: {money(d['off'])} off every course, until {d['endsText']}."
+            text = f"{deal_tag(d)}: {money(d['off'])} off every course, until {d['endsText']}."
             href, cta = "/courses/", "Browse courses"
         out.append((text, cta, href, d["starts"], d["ends"]))
+    for label, ds in labelled.items():
+        saved = sorted({_BY_ID[d["courseId"]]["price"] - d["price"] for d in ds})
+        span = money(saved[0]) if len(saved) == 1 else f"{money(saved[0])} to {money(saved[-1])}"
+        text = f"{label}: save {span} on hands-on courses, until {ds[0]['endsText']}."
+        out.insert(0, (text, "See the sale", promo_classes(), min(d["starts"] for d in ds), max(d["ends"] for d in ds)))
     return out
 
 def holiday_block():
     """The undated deals at the top of /classes/, beside the dated workshops."""
-    cards = []
+    groups = {}
     for d in holiday_live():
         if d.get("courseId"):
             c = _BY_ID[d["courseId"]]
@@ -1782,14 +1833,20 @@ def holiday_block():
             body = (f'<h2>{money(d["off"])} off every course</h2>'
                     f'<p class="bf-was">Taken off the course fee at checkout. Kits are priced as usual.</p>'
                     f'<a class="btn btn-p" href="/courses/">Browse courses</a>')
-        cards.append(f'<article class="card bf-card" data-from="{E(d["starts"])}" data-to="{E(d["ends"])}">'
-                     f'<p class="bf-date">Day {d["day"]} &middot; until {E(d["endsText"])}</p>{body}'
+        when = (f'Until {E(d["endsText"])}' if d.get("label") else f'Day {d["day"]} &middot; until {E(d["endsText"])}')
+        groups.setdefault(d.get("label") or "12 days of Christmas", []).append(f'<article class="card bf-card" data-from="{E(d["starts"])}" data-to="{E(d["ends"])}">'
+                     f'<p class="bf-date">{when}</p>{body}'
                      f'<p class="bf-time">{E(d.get("where", ""))}</p></article>')
-    if not cards:
+    if not groups:
         return ""
-    return (f'<h2 class="sch-h">12 days of Christmas</h2><div class="bf-grid" data-xmas>{"".join(cards)}</div>'
+    return ("".join(f'<h2 class="sch-h" data-xmas-h>{E(h)}</h2><div class="bf-grid" data-xmas>{"".join(cs)}</div>'
+                    # A labelled sale first, then the 12 days.
+                    for h, cs in sorted(groups.items(), key=lambda g: g[0] == "12 days of Christmas")) +
             '<script>(function(){var n=new Date().toISOString();document.querySelectorAll("[data-xmas] [data-to]").forEach('
-            'function(c){if(c.getAttribute("data-to")<=n||c.getAttribute("data-from")>n)c.remove();});})();</script>'
+            'function(c){if(c.getAttribute("data-to")<=n||c.getAttribute("data-from")>n)c.remove();});'
+            # A group whose deals are all over goes with its heading.
+            'document.querySelectorAll("[data-xmas]").forEach(function(g){if(!g.children.length){'
+            'var h=g.previousElementSibling;if(h&&h.hasAttribute("data-xmas-h"))h.remove();g.remove();}});})();</script>'
             '<h2 class="sch-h">Prescheduled workshops</h2>')
 
 # ---------------------------------------------------------------- promo bar
@@ -1808,14 +1865,15 @@ def promo_classes():
     return "/classes/" if "page_classes" in globals() else "/courses/"
 
 def promo_lines():
-    studios = and_list(l["name"] for l in OPEN)
+    listed = [l for l in OPEN if l["id"] not in UNLISTED_STUDIOS]
+    studios = and_list(l["name"] for l in listed)
     PROMO_CLASSES = promo_classes()
     return [
-        (f"{len(OPEN)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
+        (f"{len(listed)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
         (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", PROMO_CLASSES),
         ("Every course finishes with a certificate of completion. Kits are always optional.", "See the courses", PROMO_CLASSES),
         ("Taught by instructors who work in their subject every day.", "Meet the team", "/our-team/"),
-        (f"Not sure which course fits? Talk to us: {SITE['phone']}.", "Book a call", SITE["booking"]),
+        (f"Not sure which course fits? Talk to us: {TEL}.", "Book a call", SITE["booking"]),
     ]
 
 def promo_banner(path):
@@ -1881,7 +1939,7 @@ def page_black_friday():
         <a class="btn" href="/courses/">Browse Courses</a>
       </div>
       <p class="fine">Prices are per person, plus HST. Kits are optional and priced separately. A certificate of completion is issued when you finish.
-        Questions? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p>
+        Questions? Call {TEL} or email {E(SITE['email'])}.</p>
       </div>
       <script src="/blackfriday.js" defer></script>""")
 
@@ -1920,6 +1978,15 @@ def _class_when(k):
         day = d.strftime("%B ") + str(d.day) + " to " + (str(e.day) if e.month == d.month else e.strftime("%B ") + str(e.day))
     return day, f"{clock(k['start'])} to {clock(k['end'])}"
 
+# The 2-student minimum (Julia, 14 Dec 2026). The short line sits under each
+# workshop's Reserve My Spot button (worker/workshops.js liveCards says the
+# same); the full one is on /classes/ and, word for word, in the refund
+# policy on the About page, so every enrolment email carries it.
+MIN_SHORT = "Runs with at least 2 students."
+MIN_FULL = ("Prescheduled workshops run with at least 2 students. If a workshop has fewer than 2 students "
+            "3 days before it starts, we'll move you to the nearest date or studio for the same course and "
+            "let you know by email. If the new date doesn't work for you, you can pick another date or get a full refund.")
+
 def class_cards(classes, empty="No dated classes are open right now. New dates are added here as they are set."):
     """The workshop cards, as /classes/ shows them. Also on the regional pages,
        filtered to the studios near the region (worker/workshops.js liveCards
@@ -1941,7 +2008,8 @@ def class_cards(classes, empty="No dated classes are open right now. New dates a
         <input type="hidden" data-studio value="{E(k['studio'])}">
         {kit}
         <button class="btn btn-p bf-go" type="button" data-go>Reserve My Spot</button>
-        <a class="bf-more" href="/courses/{E(c['slug'])}/">About this course</a>"""
+        <a class="bf-more" href="/courses/{E(c['slug'])}/">About this course</a>
+        <p class="bf-min">{E(MIN_SHORT)}</p>"""
         else:
             buy = f"""<p class="bf-price"><b class="tnum">{money(c['price'])}</b> <span>+ HST</span></p>
         <a class="btn btn-p" href="/courses/{E(c['slug'])}/">Enrol in this course</a>"""
@@ -1968,13 +2036,14 @@ def page_classes():
       <p class="co-msg" data-msg hidden></p>
       {holiday_block()}
       {listing}
+      <p class="fine bf-min-full">{E(MIN_FULL)}</p>
       <div class="card bf-code">
         <h2>Don't see a date that works?</h2>
         <p>Every course can also be booked on a date that suits you. Enrol, then ask for the dates you'd like from My courses.</p>
         <a class="btn" href="/courses/">Browse Courses</a>
       </div>
       <p class="fine">Prices are per person, plus HST. Kits are optional and priced separately.
-        Questions? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p>
+        Questions? Call {TEL} or email {E(SITE['email'])}.</p>
       </div>
       <script>(function(){{var t=new Date().toISOString().slice(0,10);
       document.querySelectorAll('[data-until]').forEach(function(c){{if(c.getAttribute('data-until')<t)c.remove();}});}})();</script>
@@ -2024,7 +2093,7 @@ def page_book():
       <p class="lede" data-plan></p>
       <p class="co-msg" data-msg hidden></p>
       <div data-mine hidden><h2 class="sch-h">Your sessions</h2><ul class="dash-list" data-mine-list></ul>
-        <p class="fine">Need to change a session? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p></div>
+        <p class="fine">Need to change a session? Call {TEL} or email {E(SITE['email'])}.</p></div>
       <div data-pick hidden>
         <div data-classes hidden><h2 class="sch-h">Upcoming classes</h2>
           <p class="fine" style="margin:0 0 .6rem">Join a dated class for this course. Your spot is confirmed by email once your instructor is set.</p>
@@ -2295,7 +2364,7 @@ def page_account():
           <button class="btn btn-p" type="submit">Sign in</button>
         </form>
         <p class="fine" data-forgot-link hidden><a href="#forgot" data-show="forgot">Forgotten your password?</a></p>
-        <p class="fine" data-forgot-call>Forgotten your password? Call {E(SITE['phone'])} or email {E(SITE['email'])}
+        <p class="fine" data-forgot-call>Forgotten your password? Call {TEL} or email {E(SITE['email'])}
           and we will set you a new one.</p>
         <hr class="r">
         <h2 style="margin-bottom:.4rem">New here?</h2>
@@ -2426,7 +2495,7 @@ def page_account():
             <p><a class="btn btn-p" href="/courses/">Browse courses</a>
               <a class="btn btn-g" href="{SITE["booking"]}" rel="noopener">Book a call</a></p>
           </div>
-          <p class="fine">Questions about a course you have paid for? Call {E(SITE['phone'])} or email
+          <p class="fine">Questions about a course you have paid for? Call {TEL} or email
             {E(SITE['email'])}.</p>
         </section>
 
@@ -2459,7 +2528,7 @@ def page_account():
             {fld("Phone", "me-phone", "tel", "tel", ' maxlength="40"')}
             <button class="btn btn-p" type="submit">Save</button>
           </form>
-          <p class="fine">To change your email address or close your account, call {E(SITE['phone'])} or
+          <p class="fine">To change your email address or close your account, call {TEL} or
             email {E(SITE['email'])}.</p>
         </section>
 
@@ -2513,7 +2582,7 @@ def page_account():
           <li>We keep your name, your email, your phone number if you give it, and your password in a
             form that cannot be read back by anyone, including us.</li>
           <li>Making an account does not sign you up for marketing email.</li>
-          <li>To change your email address or close your account, call {E(SITE['phone'])} or
+          <li>To change your email address or close your account, call {TEL} or
             email {E(SITE['email'])}.</li>
         </ul>
         <p class="fine">More in our <a href="/privacy/">privacy policy</a>.</p>
@@ -2587,7 +2656,7 @@ def write_checkout_prices():
                    # promo price, each on sale until it starts (worker/blackfriday.js).
                    "workshops": class_offers(),
                    # 12 days of Christmas, Days 1 and 12 (worker/holiday.js).
-                   "holiday": {"deals": [{k: d[k] for k in ("id", "day", "title", "starts", "ends", "endsText", "off", "courseId", "price") if k in d}
+                   "holiday": {"deals": [{k: d[k] for k in ("id", "day", "label", "title", "starts", "ends", "endsText", "off", "courseId", "price") if k in d}
                                          for d in HOLIDAY["deals"]]}}, f, indent=2)
     return len(out)
 
@@ -2648,6 +2717,25 @@ def stable_anchors(h):
         h, count=1, flags=re.I)
 
 
+_NAE_TEL = re.compile(r"\(?\b289\)?[-. \u00a0]?968[-. \u00a0]?2028\b")
+def link_phone(h):
+    """NAE's number in the WordPress posts is plain text ("naeinc.ca | ... |
+       289-968-2028", "Call now at 2899682028!"), so on a phone it can be
+       neither tapped nor counted as a phone_click (see TEL). Only text between
+       tags is touched, never inside a tag, an existing link, a script or a style,
+       and only NAE's own number: other numbers in old posts belong to other people."""
+    out, skip = [], 0
+    for part in re.split(r"(<[^>]*>)", h):
+        if part.startswith("<"):
+            m = re.match(r"<(/?)(a|script|style|textarea|title)\b", part, re.I)
+            if m: skip = max(0, skip + (-1 if m.group(1) else 1))
+            out.append(part)
+        elif skip:
+            out.append(part)
+        else:
+            out.append(_NAE_TEL.sub(lambda m: f'<a href="tel:+1{_TEL_DIGITS}">{m.group(0)}</a>', part))
+    return "".join(out)
+
 def tidy_body(h):
     """Three defects that came across with the WordPress content.
 
@@ -2676,6 +2764,7 @@ def tidy_body(h):
        pixel, so a re-export of the corpus cannot bring one back."""
     h = re.sub(r'<form\b[^>]*paypal\.com[^>]*>.*?</form>', '', h, flags=re.S | re.I)
     h = re.sub(r'<img\b[^>]*paypalobjects\.com[^>]*>', '', h, flags=re.I)
+    h = link_phone(h)
 
     """Remap in document order, not by sorted level.
 

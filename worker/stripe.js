@@ -151,6 +151,13 @@ export async function createSession(request, env, quote, origin, catalogue = {},
     /* The credit this session used, so the webhook prices it the same way. */
     if (q.secondCourse && Number(q.secondCourse.credit) > 0) meta.credit = q.secondCourse.credit;
   }
+  /* The buyer's email from the course page (assets/checkout.js): handed to
+     Stripe so it is not typed twice, and put on the lead record now, so a
+     checkout that is never paid still leaves somebody staff can follow up.
+     The signed-in account's email wins for a second-course price. */
+  const buyerEmail = typeof body.email === "string" && /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(body.email.trim())
+    ? body.email.trim().slice(0, 254) : null;
+  const customerEmail = (meta.second_course && email) ? email : buyerEmail;
   const taxRate = await hstRate(env);
 
   const session = await stripe(env, "POST", "/checkout/sessions", {
@@ -177,7 +184,7 @@ export async function createSession(request, env, quote, origin, catalogue = {},
     /* Nor on a 12 days of Christmas price: deals don't stack. */
     allow_promotion_codes: !offerId && !meta.second_course && !meta.deal,
     /* The account that earned the second-course price is the one that pays. */
-    ...(meta.second_course && email ? { customer_email: email } : {}),
+    ...(customerEmail ? { customer_email: customerEmail } : {}),
     /* One optional question on Stripe's page, for the ROI sheet: answers
        the visits a link cannot explain (a friend, a typed address). */
     custom_fields: [{
@@ -195,6 +202,15 @@ export async function createSession(request, env, quote, origin, catalogue = {},
     success_url: `${back}?paid={CHECKOUT_SESSION_ID}`,
     cancel_url: `${back}?checkout=cancelled`,
   });
+  if (buyerEmail) {
+    const total = q.amount && q.amount.value;
+    await noteLead(env, {
+      email: buyerEmail, courseId, locationId: locationId || null, source: "checkout", stage: "new",
+      /* Where they came from (channel.js), for the ROI sheet. */
+      channel: channelOf(unpackSource(src)), src: src ? JSON.stringify(unpackSource(src)) : null,
+      event: { kind: "checkout started", detail: `Opened Stripe checkout for ${q.items[0].name}${withKit ? " with kit" : ""}${total ? ` (${total} ${q.amount.currency_code})` : ""}, not paid yet` },
+    });
+  }
   return { status: 200, url: session.url, id: session.id };
 }
 
