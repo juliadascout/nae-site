@@ -152,7 +152,8 @@ function cardDay(k) {
 }
 
 /* The cards build.py page_classes makes, from the live list. */
-export function liveCards(catalogue, rows, today = torontoNow().slice(0, 10)) {
+export function liveCards(catalogue, rows, today = torontoNow().slice(0, 10),
+  empty = "No dated classes are open right now. New dates are added here as they are set.") {
   const live = liveCatalogue(catalogue, rows);
   const offers = new Map(live.workshops.filter((o) => !o.closed).map((o) => [o.id, o]));
   const cards = rows.filter((k) => onSite(k) && (k.endDate || k.date) >= today && (catalogue.courses || {})[k.courseId])
@@ -181,17 +182,30 @@ export function liveCards(catalogue, rows, today = torontoNow().slice(0, 10)) {
       </article>`;
     });
   return cards.length ? `<div class="bf-grid">${cards.join("")}</div>`
-    : '<div class="card"><p>No dated classes are open right now. New dates are added here as they are set.</p></div>';
+    : `<div class="card"><p>${E(empty)}</p></div>`;
 }
 
-/* /classes/ as built, with the live cards in place of the built ones. */
+/* The regional pages (build.py REGIONS) show the same cards, only for the
+   studios near the region: <div data-live-classes data-studios="loc-stc,loc-nf">.
+   The built list there says what to show when none are booked. */
+export const isRegionPage = (path) => /^\/areas-served\/[a-z-]+\/?(index\.html)?$/.test(path);
+const regionEmpty = (title) => `No workshops are booked near ${title} right now. New dates are added here as they are set.`;
+
+/* /classes/ (and a regional page) as built, with the live cards in place of the built ones. */
 export async function classesPage(request, env, catalogue, seed) {
   const page = await env.ASSETS.fetch(request);
   if (!page.ok || !(page.headers.get("content-type") || "").includes("text/html") || typeof HTMLRewriter === "undefined") return page;
   const { rows } = await loadLive(env, catalogue, seed);
   if (!rows) return page;
-  const html = liveCards(catalogue, rows);
-  const out = new HTMLRewriter().on("[data-live-classes]", { element(el) { el.setInnerContent(html, { html: true }); } }).transform(page);
+  const out = new HTMLRewriter().on("[data-live-classes]", { element(el) {
+    const only = (el.getAttribute("data-studios") || "").split(",").filter(Boolean);
+    /* As written in the page: "&amp;" may arrive still encoded. */
+    const near = (el.getAttribute("data-near") || "").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+    const html = only.length
+      ? liveCards(catalogue, rows.filter((k) => only.includes(k.studio)), undefined, near ? regionEmpty(near) : undefined)
+      : liveCards(catalogue, rows);
+    el.setInnerContent(html, { html: true });
+  } }).transform(page);
   const headers = new Headers(out.headers);
   /* Edits show at once: no browser or edge copy of the old list. */
   headers.set("cache-control", "no-store");

@@ -158,5 +158,18 @@ check('without the database the built list is used', off.catalogue === prices &&
 const broken = await W.loadLive({ ENROLMENTS: { prepare() { throw new Error('down'); }, batch() { return Promise.reject(new Error('down')); } } }, prices, classes);
 check('...and if it fails, too', broken.catalogue === prices);
 
+/* ---- the regional pages (build.py REGIONS) list the same cards, for their studios only */
+check('a regional page is read live', W.isRegionPage('/areas-served/peel/') && W.isRegionPage('/areas-served/niagara')
+  && !W.isRegionPage('/areas-served/') && !W.isRegionPage('/areas-served/peel/x/'));
+const near = W.liveCards(prices, rows.filter((x) => x.studio === 'loc-rch'), '2026-12-07');
+check('...with only the workshops at its studios', near.includes('Richmond Hill') && !near.includes('St. Catharines'));
+check('...and its own words when none are booked',
+  W.liveCards(prices, [], '2026-12-07', 'No workshops are booked near Mississauga & Brampton right now.').includes('near Mississauga &amp; Brampton'));
+const peel = readFileSync(new URL('../../public/areas-served/peel/index.html', import.meta.url), 'utf8');
+const niagara = readFileSync(new URL('../../public/areas-served/niagara/index.html', import.meta.url), 'utf8');
+check('...the built Niagara page asks for its own studios only', /data-live-classes data-studios="loc-stc,loc-nf"/.test(niagara));
+check('...and names no studio or address for Mississauga (Julia, 14 Dec: keep it general)',
+  /start with the theory/.test(peel) && !/Mississauga studio/i.test(peel) && !/Reid St/.test(peel));
+
 console.log(`\n  ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
