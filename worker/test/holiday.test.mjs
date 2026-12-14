@@ -120,5 +120,25 @@ check('the webhook records a Day 12 sale that arrives after the end', r.status =
 check('...with no price mismatch logged', !errors.some((e) => /price list says/.test(e)), errors.join(' | '));
 Date.now = realNow;
 
+/* ------------------------------------------------- December Holiday Sale */
+/* Isha's list (11 Dec) and the 12 Dec email: a set price per course until
+   December 31, named by its label rather than a day, priced like Day 12. */
+const sale = prices.holiday.deals.filter((d) => d.label === 'December Holiday Sale');
+check('the sale covers its courses, each below its regular price', sale.length === 13
+  && sale.every((d) => d.price > 0 && d.price < prices.courses[d.courseId].price), sale.length);
+check('...and ends at the end of December 31, Ontario time', sale.every((d) => d.ends === '2027-01-01T05:00:00Z' && !d.day));
+const FACIAL = 'crs-facial-training';
+at('2026-12-20T15:00:00Z');
+q = await quoteFor(FACIAL, true);
+check('Facial Training is $500 in the sale, kit at full price', Number(q.items?.[0]?.value) === 500
+  && Number(q.items?.[1]?.value) === prices.courses[FACIAL].kitCost && q.deal?.label === 'December Holiday Sale', JSON.stringify(q));
+check('...and the line says the sale, not a day', /December Holiday Sale/.test(q.items?.[0]?.name || ''), q.items?.[0]?.name);
+r = await buy(FACIAL);
+check('...no promotion code on top', sessions.at(-1).get('allow_promotion_codes') === 'false' && sessions.at(-1).get('metadata[deal]') === 'dec-sale-facial');
+at('2027-01-01T05:00:00Z');
+q = await quoteFor(FACIAL);
+check('January 1: Facial Training is back to its regular price', Number(q.items?.[0]?.value) === prices.courses[FACIAL].price && q.deal === null);
+Date.now = realNow;
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

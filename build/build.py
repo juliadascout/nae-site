@@ -589,6 +589,25 @@ def sellable_online(c):
     return c["price"] < CAP_PRICE or bool(c.get("capAck"))
 
 
+def course_deal_note(course):
+    """A sale price for this course (content/holiday.json), under the regular
+    price on its page, inside the deal's own window. Checkout charges it
+    (worker/holiday.js); this only says so before the buyer gets there.
+    The deals are read further down the file, so they are looked up when called."""
+    out = []
+    for d in holiday_live():
+        if d.get("courseId") != course["id"]:
+            continue
+        out.append(f'<p class="deal-note" data-from="{E(d["starts"])}" data-to="{E(d["ends"])}" '
+                   f'style="margin:.5rem 0 0;font-size:.92rem"><strong>{E(deal_tag(d))}: '
+                   f'{money(d["price"])}</strong> + HST until {E(d["endsText"])} '
+                   f'(regular {money(course["price"])}). Taken off at checkout.</p>')
+    if not out:
+        return ""
+    return ("".join(out) + '<script>(function(){var n=new Date().toISOString();'
+            'document.querySelectorAll(".deal-note[data-to]").forEach(function(p){'
+            'if(p.getAttribute("data-to")<=n||p.getAttribute("data-from")>n)p.remove();});})();</script>')
+
 def booking_rail(course=None, location=None):
     price = ""
     # The question form is on the Contact page; from a course, it opens with
@@ -612,7 +631,7 @@ def booking_rail(course=None, location=None):
         price = (f'<div class="price"><b class="tnum">{money(course["price"])}</b><i>CAD</i></div>'
                  f'<p style="font-size:.85rem;color:var(--muted);margin:.25rem 0 0">'
                  f'{"Optional kit " + money(course["kitCost"]) + " &middot; " if course["kitFixed"] else ("Kit options &middot; " if course["hasKit"] else "")}'
-                 f'excludes HST</p><hr class="r">')
+                 f'excludes HST</p>{course_deal_note(course)}<hr class="r">')
     # Where the course can be bought online, paying comes first and the call is
     # the second, outlined action beneath it (Jules, 4 Nov 2026). Where it can't,
     # the call is the only action and keeps the filled button.
@@ -1602,29 +1621,45 @@ for _d in HOLIDAY["deals"]:
             raise SystemExit(f"holiday.json: {_d['id']} price {_d['price']} is not below {_c['name']}'s regular {_c['price']}")
     elif not _d.get("off", 0) > 0:
         raise SystemExit(f"holiday.json: {_d['id']} needs either courseId and price, or off")
+    if not (_d.get("day") or _d.get("label")):
+        raise SystemExit(f"holiday.json: {_d['id']} needs a day or a label")
 
 def holiday_live(now=None):
     """Deals not over yet (the page and banner also hide them by the clock)."""
     now = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return [d for d in HOLIDAY["deals"] if d["ends"] > now]
 
+def deal_tag(d):
+    """What a deal is called on the page: its own label (the December Holiday
+    Sale), or its day of the 12 days of Christmas."""
+    return d.get("label") or f"12 days of Christmas, Day {d['day']}"
+
 def holiday_lines():
-    out = []
+    out, labelled = [], {}
     for d in holiday_live():
+        if d.get("label"):
+            # A labelled sale is one banner line, however many courses it covers.
+            labelled.setdefault(d["label"], []).append(d)
+            continue
         if d.get("courseId"):
             c = _BY_ID[d["courseId"]]
-            text = (f"12 days of Christmas, Day {d['day']}: {c['name']} for {money(d['price'])} "
+            text = (f"{deal_tag(d)}: {c['name']} for {money(d['price'])} "
                     f"(regular {money(c['price'])}), until {d['endsText']}.")
             href, cta = f"/courses/{c['slug']}/", "Enrol now"
         else:
-            text = f"12 days of Christmas, Day {d['day']}: {money(d['off'])} off every course, until {d['endsText']}."
+            text = f"{deal_tag(d)}: {money(d['off'])} off every course, until {d['endsText']}."
             href, cta = "/courses/", "Browse courses"
         out.append((text, cta, href, d["starts"], d["ends"]))
+    for label, ds in labelled.items():
+        saved = sorted({_BY_ID[d["courseId"]]["price"] - d["price"] for d in ds})
+        span = money(saved[0]) if len(saved) == 1 else f"{money(saved[0])} to {money(saved[-1])}"
+        text = f"{label}: save {span} on hands-on courses, until {ds[0]['endsText']}."
+        out.insert(0, (text, "See the sale", promo_classes(), min(d["starts"] for d in ds), max(d["ends"] for d in ds)))
     return out
 
 def holiday_block():
     """The undated deals at the top of /classes/, beside the dated workshops."""
-    cards = []
+    groups = {}
     for d in holiday_live():
         if d.get("courseId"):
             c = _BY_ID[d["courseId"]]
@@ -1635,14 +1670,20 @@ def holiday_block():
             body = (f'<h2>{money(d["off"])} off every course</h2>'
                     f'<p class="bf-was">Taken off the course fee at checkout. Kits are priced as usual.</p>'
                     f'<a class="btn btn-p" href="/courses/">Browse courses</a>')
-        cards.append(f'<article class="card bf-card" data-from="{E(d["starts"])}" data-to="{E(d["ends"])}">'
-                     f'<p class="bf-date">Day {d["day"]} &middot; until {E(d["endsText"])}</p>{body}'
+        when = (f'Until {E(d["endsText"])}' if d.get("label") else f'Day {d["day"]} &middot; until {E(d["endsText"])}')
+        groups.setdefault(d.get("label") or "12 days of Christmas", []).append(f'<article class="card bf-card" data-from="{E(d["starts"])}" data-to="{E(d["ends"])}">'
+                     f'<p class="bf-date">{when}</p>{body}'
                      f'<p class="bf-time">{E(d.get("where", ""))}</p></article>')
-    if not cards:
+    if not groups:
         return ""
-    return (f'<h2 class="sch-h">12 days of Christmas</h2><div class="bf-grid" data-xmas>{"".join(cards)}</div>'
+    return ("".join(f'<h2 class="sch-h" data-xmas-h>{E(h)}</h2><div class="bf-grid" data-xmas>{"".join(cs)}</div>'
+                    # A labelled sale first, then the 12 days.
+                    for h, cs in sorted(groups.items(), key=lambda g: g[0] == "12 days of Christmas")) +
             '<script>(function(){var n=new Date().toISOString();document.querySelectorAll("[data-xmas] [data-to]").forEach('
-            'function(c){if(c.getAttribute("data-to")<=n||c.getAttribute("data-from")>n)c.remove();});})();</script>'
+            'function(c){if(c.getAttribute("data-to")<=n||c.getAttribute("data-from")>n)c.remove();});'
+            # A group whose deals are all over goes with its heading.
+            'document.querySelectorAll("[data-xmas]").forEach(function(g){if(!g.children.length){'
+            'var h=g.previousElementSibling;if(h&&h.hasAttribute("data-xmas-h"))h.remove();g.remove();}});})();</script>'
             '<h2 class="sch-h">Prescheduled workshops</h2>')
 
 # ---------------------------------------------------------------- promo bar
@@ -2434,7 +2475,7 @@ def write_checkout_prices():
                    # promo price, each on sale until it starts (worker/blackfriday.js).
                    "workshops": class_offers(),
                    # 12 days of Christmas, Days 1 and 12 (worker/holiday.js).
-                   "holiday": {"deals": [{k: d[k] for k in ("id", "day", "title", "starts", "ends", "endsText", "off", "courseId", "price") if k in d}
+                   "holiday": {"deals": [{k: d[k] for k in ("id", "day", "label", "title", "starts", "ends", "endsText", "off", "courseId", "price") if k in d}
                                          for d in HOLIDAY["deals"]]}}, f, indent=2)
     return len(out)
 

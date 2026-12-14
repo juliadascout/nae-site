@@ -689,6 +689,136 @@
         "endsText": "January 30",
         "courseId": "crs-makeup-artist-training-on-other",
         "price": 1500
+      },
+      {
+        "id": "dec-sale-facial",
+        "label": "December Holiday Sale",
+        "title": "Facial Training for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-facial-training",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-hair-fusion",
+        "label": "December Holiday Sale",
+        "title": "Fusion Hair Extensions for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-fusion-hair-extensions",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-hair-tape-in",
+        "label": "December Holiday Sale",
+        "title": "Tape-In Hair Extensions for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-tape-in-hair-extensions",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-hair-micro-link",
+        "label": "December Holiday Sale",
+        "title": "Micro Link, Micro Loop & Nano Ring Hair Extensions for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-micro-link-micro-loop-and-nano-ring-hair-extensions",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-hair-braid-in",
+        "label": "December Holiday Sale",
+        "title": "Braid-In Hair Extensions for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-braid-in-hair-extensions",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-hair-classic-weave",
+        "label": "December Holiday Sale",
+        "title": "Classic Weave Hair Extensions for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-classic-weave-hair-extensions",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-hair-locs",
+        "label": "December Holiday Sale",
+        "title": "Locs Hair Extensions for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-locs-hair-extensions",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-nail-tech",
+        "label": "December Holiday Sale",
+        "title": "Basic Nail Tech Training for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-basic-nail-training",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-pedicure",
+        "label": "December Holiday Sale",
+        "title": "Pedicure Training Course for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-pedicure-training-course",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-sugaring",
+        "label": "December Holiday Sale",
+        "title": "Basic Body Sugaring for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-basic-body-sugaring",
+        "price": 500
+      },
+      {
+        "id": "dec-sale-teeth-whitening",
+        "label": "December Holiday Sale",
+        "title": "Teeth Whitening Training for $400",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-teeth-whitening-training",
+        "price": 400
+      },
+      {
+        "id": "dec-sale-spray-tan",
+        "label": "December Holiday Sale",
+        "title": "Spray Tan for $600",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-spray-tan",
+        "price": 600
+      },
+      {
+        "id": "dec-sale-waxing",
+        "label": "December Holiday Sale",
+        "title": "Basic Body Waxing for $500",
+        "starts": "2026-12-12T05:00:00Z",
+        "ends": "2027-01-01T05:00:00Z",
+        "endsText": "December 31",
+        "courseId": "crs-basic-body-waxing",
+        "price": 500
       }
     ]
   }
