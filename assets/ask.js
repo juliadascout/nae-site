@@ -29,6 +29,16 @@
     if (wanted && select && select.querySelector('option[value="' + wanted + '"]')) select.value = wanted;
   } catch (e) { /* no course chosen; nothing lost */ }
 
+  /* From a regional page, "Request a pop-up near ..." carries the area
+     (build.py page_region). The question starts already written, and the
+     request is counted as a pop-up request. */
+  var popup = "";
+  try {
+    popup = (new URL(location.href).searchParams.get("popup") || "").replace(/[^A-Za-z .,&'-]/g, "").slice(0, 80).trim();
+    var box = $("ask-message");
+    if (popup && box && !box.value) box.value = "I'd like a pop-up workshop near " + popup + ". The courses I'm interested in: ";
+  } catch (e) { /* no area given; nothing lost */ }
+
   function say(text, kind) {
     msg.textContent = text;
     msg.setAttribute("data-kind", kind || "error");
@@ -77,7 +87,7 @@
         form.hidden = true;
         say("Thank you. Your question has been sent, and we will answer at " + q.email + ".", "done");
         /* Counted, never identified: no name, address or message goes to analytics. */
-        track("generate_lead", { form: "question", course_id: q.courseId || undefined });
+        track("generate_lead", { form: popup ? "popup_request" : "question", course_id: q.courseId || undefined });
       })
       .catch(function () {
         button.disabled = false;

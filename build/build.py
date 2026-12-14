@@ -657,6 +657,112 @@ AREAS = [
  ("Wainfleet","loc-stc","/beauty-school-near-wainfleet/"),("Cayuga","loc-stc","/beauty-school-near-cayuga/"),
  ("Hamilton","loc-stc","/beauty-school-near-hamilton/"),("Stoney Creek","loc-stc","/beauty-school-near-stoney-creek/"),
 ]
+# Regional pages (Julia, 14 Dec 2026): one page per region, named after the towns
+# people search for, at /areas-served/<slug>/. Only St. Catharines and Richmond
+# Hill are studios; everywhere else is served by the nearest studio and by
+# pop-ups at instructors' own salons. A page never claims a studio in a town
+# that has none. No city redirects to a region: the town pages in AREAS stay
+# and link up to their region. A town earns its own page once it has something
+# of its own, such as a pop-up there.
+#   towns   - named in the title and on the page, in the order people search them
+#   areas   - the AREAS town pages that sit under this region
+#   studio  - the studio students from here train at
+#   classes - studios whose prescheduled workshops (and pop-ups) are listed here
+#   inside  - True when that studio is in the region itself
+#   popups  - True when pop-ups run in the region today (named on the page)
+REGIONS = [
+ {"slug": "peel", "region": "Peel Region", "towns": ["Mississauga", "Brampton", "Caledon"],
+  "title": "Mississauga & Brampton", "areas": ["Bolton"], "studio": "loc-rch", "classes": ["loc-rch"],
+  "inside": False},
+ {"slug": "york", "region": "York Region", "towns": ["Vaughan", "Markham", "Richmond Hill", "Newmarket", "Aurora"],
+  "title": "Vaughan, Markham & Richmond Hill",
+  "areas": ["Vaughan", "Markham", "Newmarket", "Aurora", "King City", "Elgin Mills"],
+  "studio": "loc-rch", "classes": ["loc-rch"], "inside": True},
+ {"slug": "toronto", "region": "Toronto", "towns": ["Toronto"], "title": "Toronto",
+  "areas": ["Toronto"], "studio": "loc-rch", "classes": ["loc-rch"], "inside": False},
+ {"slug": "hamilton", "region": "Hamilton", "towns": ["Hamilton", "Stoney Creek"], "title": "Hamilton",
+  "areas": ["Hamilton", "Stoney Creek"], "studio": "loc-stc", "classes": ["loc-stc"], "inside": False},
+ {"slug": "niagara", "region": "Niagara Region",
+  "towns": ["St. Catharines", "Niagara Falls", "Welland", "Thorold", "Fort Erie", "Niagara-on-the-Lake",
+            "Grimsby", "Lincoln", "Port Colborne", "Pelham"],
+  "title": "St. Catharines, Niagara Falls & Welland",
+  "areas": ["St. Catharines", "Niagara Falls", "Niagara-on-the-Lake", "Grimsby", "Lincoln", "Fort Erie",
+            "Port Colborne", "Wainfleet", "Cayuga"],
+  "studio": "loc-stc", "classes": ["loc-stc", "loc-nf"], "inside": True, "popups": True},
+]
+def region_path(r): return f"/areas-served/{r['slug']}/"
+_AREA_BY_CITY = {c: (c, l, p) for c, l, p in AREAS}
+for _r in REGIONS:
+    for _c in _r["areas"]:
+        if _c not in _AREA_BY_CITY:
+            raise SystemExit(f"REGIONS {_r['slug']}: {_c} is not a town page in AREAS")
+REGION_OF = {c: r for r in REGIONS for c in r["areas"]}
+
+def page_region(r):
+    l = next((x for x in LOCS if x["id"] == r["studio"]), None)
+    if l is None or l["status"] != "open":
+        raise SystemExit(f"REGIONS {r['slug']}: studio {r['studio']} is not an open studio in locations.json")
+    title, first = r["title"], r["towns"][0]
+    addr = loc_addr(l)
+    studio_link = f'<a href="/locations/{slugify(l["name"])}/">{E(l["name"])} studio</a>'
+    if r["inside"]:
+        lede = (f"Our {E(l['name'])} studio is in {E(r['region'])}. Train there in small groups or one-to-one, "
+                f"or join a prescheduled workshop"
+                + (", including pop-ups at our instructors' own salons." if r.get("popups") else "."))
+        studio_q = (f"Is there an NAE studio in {E(r['region'])}?",
+                    f"Yes, in {E(l['name'])}{', at ' + E(addr) if addr else ''}.")
+    else:
+        lede = (f"There's no NAE studio in {E(first)} yet. Students from {E(and_list(r['towns']))} train at "
+                f"our nearest studio, in {E(l['name'])}, in small groups or one-to-one, or join a prescheduled workshop there.")
+        studio_q = (f"Is there an NAE studio in {E(first)}?",
+                    f"Not yet. Our nearest studio is in {E(l['name'])}{', at ' + E(addr) if addr else ''}.")
+    workshops = class_cards([k for k in upcoming_classes() if k["studio"] in r["classes"]],
+                            empty=f"No workshops are booked near {title} right now. New dates are added here as they are set.")
+    popup_href = f"/contact/?popup={quote(title)}#ask"
+    pages = [_AREA_BY_CITY[c] for c in r["areas"]]
+    named = [t for t in r["towns"] if t not in r["areas"]]
+    towns = ('<div class="acols">' + "".join(f'<a href="{p}">{E(c)}</a>' for c, _, p in pages)
+             + "".join(f'<span>{E(t)}</span>' for t in named) + '</div>')
+    picks = loc_courses(l)[:6]
+    body = f"""<div class="wrap pad">
+<p class="bcrumb"><a href="/areas-served/">Areas served</a><span>/</span><span>{E(title)}</span></p>
+<div class="two"><div class="stack">
+  <div class="card"><p class="eyebrow">Areas served &middot; {E(r['region'])}</p>
+    <h1 style="margin-bottom:.8rem">Beauty courses near {E(title)}</h1>
+    <p class="lede">{lede}</p></div>
+  <div class="card" id="bf"><h2 style="margin-bottom:.35rem">Upcoming workshops for {E(title)} students</h2>
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">Prescheduled workshops at the
+      {studio_link}{" and pop-ups in " + E(r["region"]) if r.get("popups") else ""}. Pick one, pay online, and your spot is booked.</p>
+    <p class="co-msg" data-msg hidden></p>
+    <div data-live-classes data-studios="{E(','.join(r['classes']))}" data-near="{E(title)}">{workshops}</div>
+    <p style="margin:1rem 0 0"><a href="/classes/">See every workshop</a></p></div>
+  <div class="card"><h2 style="margin-bottom:.5rem">Pop-ups are coming to more areas</h2>
+    <p style="color:var(--ink-2)">NAE instructors run workshops from their own salons, so we can teach
+      closer to you. Tell us you'd like one near {E(title)}: each request helps us decide where the next pop-up goes.</p>
+    <a class="btn btn-p" href="{popup_href}">Request a pop-up near {E(first)}</a></div>
+  <div class="card"><h2 style="margin-bottom:.35rem">Courses at the {E(l['name'])} studio</h2>
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">A few of the courses taught there.
+      <a href="/courses/">See all courses</a>.</p>{''.join(crow(c) for c in picks)}</div>
+  <div class="card"><h2 style="margin-bottom:1rem">Towns in this area</h2>{towns}</div>
+  <div class="card"><h2 style="margin-bottom:.9rem">Questions from {E(title)} students</h2><div class="faq">
+    <details open><summary>{studio_q[0]}</summary><p>{studio_q[1]}</p></details>
+    <details><summary>What is a pop-up workshop?</summary>
+      <p>A prescheduled workshop taught by an NAE instructor at their own salon. The salon is named on the
+        workshop, and the details come with your booking.</p></details>
+    <details><summary>Can I train on dates that suit me?</summary>
+      <p>Yes. Every course can also be booked on dates that suit you: enrol, then ask for the dates you'd
+        like from My courses.</p></details>
+    <details><summary>Are kits included?</summary>
+      <p>No. Kits are optional and priced separately from the course fee.</p></details>
+  </div></div>
+</div>{booking_rail(location=l)}</div></div>
+<script src="/blackfriday.js" defer></script>"""
+    desc = (f"Beauty courses for {title} students: prescheduled workshops, pop-ups and our "
+            f"{l['name']} studio. Kits optional, certificate of completion issued.")
+    if len(desc) > 160:
+        desc = (f"Beauty courses near {title}: workshops, pop-ups and our {l['name']} studio.")
+    return (region_path(r), f"Beauty Courses Near {title} | {SITE['short']}", desc, body)
+
 BLURB = {"lash":"Isolation, placement, retention and aftercare, practised on a live model with your trainer beside you.",
  "brow":"Mapping, product handling and finishing, worked up to a result you can repeat on a paying client.",
  "hair":"Attachment, blending and safe removal, practised on a mannequin head before any live work.",
@@ -879,8 +985,11 @@ def page_area(city, locid, path):
         raise SystemExit(f"{path} (near {city}) is served from studio {locid}, which is no longer "
                          f"in locations.json.\nPoint it at another studio in AREAS in build/build.py.")
     picks = [c for c in loc_courses(l)][:6]
+    # Up to its region's page (REGIONS), where there is one.
+    r = REGION_OF.get(city)
+    hub = f'<a href="{region_path(r)}">{E(r["title"])}</a><span>/</span>' if r else ""
     body = f"""<div class="wrap pad">
-<p class="bcrumb"><a href="/areas-served/">Areas served</a><span>/</span><span>{E(city)}</span></p>
+<p class="bcrumb"><a href="/areas-served/">Areas served</a><span>/</span>{hub}<span>{E(city)}</span></p>
 <div class="two"><div class="stack">
   <div class="card"><p class="eyebrow">Areas served &middot; {E(l['region'])}</p>
     <h1 style="margin-bottom:.8rem">Beauty school near {E(city)}</h1>
@@ -1309,17 +1418,24 @@ def page_location(l):
     return (f"/locations/{slugify(l['name'])}/", f"{l['name']} Beauty School | {SITE['short']}", desc, body)
 
 def page_areas():
+    # The regions first (REGIONS), each with its town pages under it; any town
+    # page that is in no region is listed after them.
     out = []
-    for l in LOCS:
-        a = [x for x in AREAS if x[1] == l["id"]]
-        if not a: continue
-        out.append(f'<h2 style="margin:1.6rem 0 .8rem">{E(l["name"])}</h2><div class="acols">'
+    for r in REGIONS:
+        a = [_AREA_BY_CITY[c] for c in r["areas"]]
+        out.append(f'<h2 style="margin:1.6rem 0 .5rem"><a href="{region_path(r)}">{E(r["title"])}</a></h2>'
+                   f'<p style="color:var(--muted);margin:0 0 .8rem">{E(r["region"])} &middot; '
+                   f'<a href="{region_path(r)}">Workshops, pop-ups and the nearest studio</a></p><div class="acols">'
                    + "".join(f'<a href="{p}">{E(c)}</a>' for c,_,p in a) + '</div>')
+    rest = [x for x in AREAS if x[0] not in REGION_OF]
+    if rest:
+        out.append('<h2 style="margin:1.6rem 0 .8rem">Other towns</h2><div class="acols">'
+                   + "".join(f'<a href="{p}">{E(c)}</a>' for c,_,p in rest) + '</div>')
     return ("/areas-served/", f"Areas Served | {SITE['short']}",
             f"{len(AREAS)} areas across Niagara Region, Hamilton and the GTA.",
             f'<div class="wrap pad"><p class="eyebrow">Areas served</p>'
             f'<h1 style="margin-bottom:.7rem">Where students travel from</h1>'
-            f'<p class="lede" style="margin-bottom:1.4rem">Pick your town to see the beauty school closest to you.</p>'
+            f'<p class="lede" style="margin-bottom:1.4rem">Pick your area to see upcoming workshops, pop-ups and the studio closest to you.</p>'
             + "".join(out) + '</div>')
 
 def page_contact():
@@ -1773,10 +1889,13 @@ def _class_when(k):
         day = d.strftime("%B ") + str(d.day) + " to " + (str(e.day) if e.month == d.month else e.strftime("%B ") + str(e.day))
     return day, f"{clock(k['start'])} to {clock(k['end'])}"
 
-def page_classes():
+def class_cards(classes, empty="No dated classes are open right now. New dates are added here as they are set."):
+    """The workshop cards, as /classes/ shows them. Also on the regional pages,
+       filtered to the studios near the region (worker/workshops.js liveCards
+       swaps in the live list the same way)."""
     offers = {o["id"]: o for o in class_offers()}
     cards = []
-    for k in upcoming_classes():
+    for k in classes:
         c = _BY_ID[k["courseId"]]
         day, time = _class_when(k)
         studio = _LOC_BY_ID[k["studio"]]["name"]
@@ -1801,11 +1920,14 @@ def page_classes():
         <p class="bf-time">{E(time)}{" each day" if k.get("endDate") else ""} &middot; {E(studio)}</p>
         {buy}
       </article>""")
+    return (f'<div class="bf-grid">{"".join(cards)}</div>' if cards else
+            f'<div class="card"><p>{E(empty)}</p></div>')
+
+def page_classes():
     # data-live-classes: the Worker swaps this for the live list (staff edit
     # the workshops in the apps; worker/workshops.js). What is built here is
     # the fallback, served as it is if the database cannot be read.
-    listing = '<div data-live-classes>' + (f'<div class="bf-grid">{"".join(cards)}</div>' if cards else
-               '<div class="card"><p>No dated classes are open right now. New dates are added here as they are set.</p></div>') + '</div>'
+    listing = f'<div data-live-classes>{class_cards(upcoming_classes())}</div>'
     return ("/classes/", f"Upcoming Classes | {SITE['short']}",
       "Prescheduled workshops at NAE's studios: dates, times, studios and workshop prices, with online booking.",
       f"""<div class="wrap pad" id="bf">
@@ -2461,6 +2583,7 @@ PAGES += [page_location(l) for l in LOCS]
 PAGES += [page_course(c) for c in COURSES]
 PAGES += [page_subject(k) for k, _ in SUBJECTS if any(c["subject"] == k for c in COURSES)]
 PAGES += [page_area(*a) for a in AREAS]
+PAGES += [page_region(r) for r in REGIONS]
 
 
 # ---------------------------------------------------------------- migrated editorial

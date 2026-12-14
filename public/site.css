@@ -320,6 +320,8 @@ hr.r{border:0;border-top:1px solid var(--rule-2);margin:1.15rem 0}
 .acols a{display:block;break-inside:avoid;padding:.4rem 0;font-size:.92rem;
   text-decoration:none;color:var(--ink);border-bottom:1px solid var(--rule-2)}
 .acols a:hover{color:var(--vir-ink)}
+/* A town named in its region with no page of its own (build.py REGIONS). */
+.acols span{display:block;break-inside:avoid;padding:.4rem 0;font-size:.92rem;color:var(--ink-2)}
 .acols a small{display:block;font:400 .7rem/1.3 var(--mono);color:var(--muted);margin-top:.1rem;
   word-break:break-all}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1rem}
