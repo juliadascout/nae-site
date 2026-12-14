@@ -56,8 +56,11 @@ check('the live offers are exactly the built ones (price, studio, deadline)',
 const built = readFileSync(new URL('../../public/classes/index.html', import.meta.url), 'utf8');
 const strip = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const between = built.slice(built.indexOf('<div data-live-classes>') + 23);
-const builtCards = strip(between.slice(0, between.indexOf('<div class="card bf-code">')));
-const liveCardsText = strip(W.liveCards(prices, rows, '2026-12-07'));
+const builtCards = strip(between.slice(0, between.indexOf('<p class="fine bf-min-full">')));
+/* The built page lists the workshops not yet over on the day it was built:
+   compare from that day (the earliest card it still has). */
+const builtDay = ([...between.matchAll(/data-until="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]).sort()[0]) || '2026-12-07';
+const liveCardsText = strip(W.liveCards(prices, rows, builtDay));
 const at = [...liveCardsText].findIndex((ch, i) => ch !== builtCards[i]);
 check('/classes/ reads the same, built or live', liveCardsText === builtCards,
   `${at}: live "${liveCardsText.slice(at - 40, at + 60)}" built "${builtCards.slice(at - 40, at + 60)}" ${liveCardsText.length}/${builtCards.length}`);
@@ -170,6 +173,92 @@ const niagara = readFileSync(new URL('../../public/areas-served/niagara/index.ht
 check('...the built Niagara page asks for its own studios only', /data-live-classes data-studios="loc-stc,loc-nf"/.test(niagara));
 check('...and names no studio or address for Mississauga (Julia, 14 Dec: keep it general)',
   /start with the theory/.test(peel) && !/Mississauga studio/i.test(peel) && !/Reid St/.test(peel));
+
+
+/* ---- the 2-student minimum (Julia, 14 Dec 2026) */
+{
+  const mdb = db; /* booking.js makes class_bookings once per process, in the first database */
+  const mtold = [];
+  const menv = { ...env, ENROLMENTS: mdb, NOTIFY: { async booking(x) { mtold.push(x); return { student: 'sent', admins: 1 }; } } };
+  const mc = { env: menv, config, catalogue: prices, classes, ctx: null };
+  const stc = 'cls-2027-01-05-sugaring-stc', rch = 'cls-2027-01-05-sugaring-rch';
+  await W.readWorkshops(mdb, classes);
+  const book = (id, who, day = '2027-01-05') => recordWorkshop(mdb, config, { courseId: 'crs-basic-body-sugaring', locationId: id.endsWith('stc') ? 'loc-stc' : 'loc-rch',
+    start: `${day}T10:00`, end: `${day}T14:00`, email: who, name: who.split('@')[0], note: `Prescheduled workshop (${id})` });
+  await book(stc, 'ana@example.com');
+  await book(rch, 'bea@example.com');
+
+  const k = (await W.readWorkshops(mdb, classes)).find((x) => x.id === stc);
+  let m = W.minimumOf(k, 1, null, '2027-01-01');
+  check('a workshop 4 days out with 1 student is under the minimum', m.underMinimum && m.daysOut === 4 && m.minimum === 2, JSON.stringify(m));
+  check('...3 days out too', W.minimumOf(k, 1, null, '2027-01-02').underMinimum);
+  check('...not with 2 students', !W.minimumOf(k, 2, null, '2027-01-01').underMinimum);
+  check('...not 5 days out', !W.minimumOf(k, 0, null, '2026-12-31').underMinimum);
+  check('...not once it is over', !W.minimumOf(k, 0, null, '2027-01-06').underMinimum);
+  check('...not when someone chose to run it anyway', !W.minimumOf(k, 1, { at: 'x', by: 'y' }, '2027-01-01').underMinimum);
+  check('...not when it is hidden from the website', !W.minimumOf({ ...k, hidden: true }, 0, null, '2027-01-01').underMinimum);
+
+  let list = await W.listWorkshops(mc, {});
+  const row = list.workshops.find((x) => x.id === stc);
+  check('the apps get the minimum, the days to go and who is booked', row.minimum === 2 && typeof row.daysOut === 'number' && row.runAnyway === null
+    && JSON.stringify(row.studentNames) === '["ana"]', JSON.stringify(row));
+  const inst = (await W.listWorkshops(mc, { scope: { courseIds: ['crs-basic-body-sugaring'], locationIds: ['loc-stc'] } })).workshops.find((x) => x.id === stc);
+  check('...an instructor sees no names', inst && inst.studentNames === undefined);
+
+  /* Run anyway, and undo it */
+  check('an instructor cannot choose run anyway', (await W.setRunAnyway(mc, { id: stc, scope: { courseIds: [] } })).status === 403);
+  let r = await W.setRunAnyway(mc, { id: stc, actor: 'sales@beautycourse.ca' });
+  check('staff can choose run anyway', r.ok && r.runAnyway.by === 'sales@beautycourse.ca', JSON.stringify(r));
+  list = await W.listWorkshops(mc, {});
+  check('...and the list says so', list.workshops.find((x) => x.id === stc).runAnyway.by === 'sales@beautycourse.ca');
+  r = await W.setRunAnyway(mc, { id: stc, on: false });
+  check('...and can undo it', r.ok && (await W.listWorkshops(mc, {})).workshops.find((x) => x.id === stc).runAnyway === null);
+
+  /* Combine: St. Catharines joins Richmond Hill */
+  check('only the same course can be combined', (await W.combineWorkshop(mc, { id: stc, into: 'cls-2027-01-09-spray-tan-rch' })).status === 400);
+  check('...not with itself', (await W.combineWorkshop(mc, { id: stc, into: stc })).status === 400);
+  mtold.length = 0;
+  r = await W.combineWorkshop(mc, { id: stc, into: rch, actor: 'admin@beautycourse.ca' });
+  check('combining moves its students into the other workshop', r.ok && r.moved === 1 && r.hidden === stc, JSON.stringify(r));
+  const ana = (await mdb.prepare("SELECT * FROM class_bookings WHERE student_email = 'ana@example.com' AND status = 'booked'").all()).results;
+  check('...filed under the other workshop, at its studio', ana.length === 1 && ana[0].note === `Prescheduled workshop (${rch})` && ana[0].location_id === 'loc-rch', JSON.stringify(ana));
+  check('...emailed that it moved because of the minimum', mtold.length === 1 && mtold[0].kind === 'changed' && mtold[0].minimum === true && mtold[0].email === 'ana@example.com', JSON.stringify(mtold));
+  list = await W.listWorkshops(mc, {});
+  check('...the other workshop now has 2 students', list.workshops.find((x) => x.id === rch).students === 2);
+  check('...and this one is hidden from the website, not removed', (() => { const x = list.workshops.find((y) => y.id === stc); return x && x.hidden && !x.removed; })());
+
+  /* Move, because of the minimum */
+  const tan = 'cls-2027-01-09-spray-tan-stc';
+  await recordWorkshop(mdb, config, { courseId: 'crs-spray-tan', locationId: 'loc-stc', start: '2027-01-09T10:00', end: '2027-01-09T14:00',
+    email: 'cy@example.com', name: 'Cy', note: `Prescheduled workshop (${tan})` });
+  const t = (await W.readWorkshops(mdb, classes)).find((x) => x.id === tan);
+  mtold.length = 0;
+  r = await W.saveWorkshop(mc, { workshop: { ...t, date: '2027-01-16' }, actor: 'a', reason: 'minimum' });
+  check('moving it for the minimum says so in the email', r.ok && r.moved === 1 && mtold[0] && mtold[0].minimum === true, JSON.stringify(mtold[0]));
+  mtold.length = 0;
+  await W.saveWorkshop(mc, { workshop: { ...t, date: '2027-01-17' }, actor: 'a' });
+  check('...an ordinary move does not', mtold[0] && mtold[0].minimum === undefined);
+
+  /* Cancel */
+  mtold.length = 0;
+  r = await W.cancelWorkshop(mc, { id: tan, actor: 'admin@beautycourse.ca' });
+  check('cancelling cancels its students and lists who to refund', r.ok && r.cancelled === 1 && r.refund[0].email === 'cy@example.com', JSON.stringify(r));
+  check('...emails them about the minimum', mtold.length === 1 && mtold[0].kind === 'cancelled' && mtold[0].minimum === true);
+  const cy = (await mdb.prepare("SELECT status, note FROM class_bookings WHERE student_email = 'cy@example.com'").all()).results;
+  check('...their booking is cancelled, with why', cy.every((x) => x.status === 'cancelled' && /2-student minimum/.test(x.note)), JSON.stringify(cy));
+  check('...and the workshop is hidden', (await W.readWorkshops(mdb, classes)).find((x) => x.id === tan).hidden);
+  check('an instructor cannot combine or cancel', (await W.combineWorkshop(mc, { id: rch, into: stc, scope: { courseIds: [] } })).status === 403
+    && (await W.cancelWorkshop(mc, { id: rch, scope: { courseIds: [] } })).status === 403);
+  mtold.length = 0;
+  r = await W.cancelWorkshop(mc, { id: rch, actor: 'a', notify: false });
+  check('...and with "Email the student" unticked, nobody is emailed', r.ok && r.cancelled === 2 && !r.emailed && mtold.length === 0, JSON.stringify(r));
+}
+
+/* The full wording: on /classes/, and in the refund policy every enrolment email carries. */
+const fullLine = "Prescheduled workshops run with at least 2 students. If a workshop has fewer than 2 students 3 days before it starts";
+check('/classes/ says a workshop needs 2 students', built.includes(fullLine) && built.includes('Runs with at least 2 students.'));
+check('...and so does the refund policy in every enrolment email', prices.refundPolicy.items.some((x) => x.startsWith(fullLine)));
+check('...and each live card', W.liveCards(prices, await W.readWorkshops(db, classes), '2026-12-07').includes('Runs with at least 2 students.'));
 
 console.log(`\n  ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

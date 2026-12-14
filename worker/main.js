@@ -50,6 +50,11 @@ export class Booking extends WorkerEntrypoint {
   workshops(args) { return run(this, workshops.listWorkshops, args); }
   saveWorkshop(args) { return run(this, workshops.saveWorkshop, args); }
   removeWorkshop(args) { return run(this, workshops.removeWorkshop, args); }
+  /* The 2-student minimum (Julia, 14 Dec 2026): what admin and sales choose
+     for a workshop the daily check flagged. */
+  runAnyway(args) { return run(this, workshops.setRunAnyway, args); }
+  combineWorkshop(args) { return run(this, workshops.combineWorkshop, args); }
+  cancelWorkshop(args) { return run(this, workshops.cancelWorkshop, args); }
 }
 
 export default worker;
