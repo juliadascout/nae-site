@@ -29,14 +29,18 @@
     if (wanted && select && select.querySelector('option[value="' + wanted + '"]')) select.value = wanted;
   } catch (e) { /* no course chosen; nothing lost */ }
 
-  /* From a regional page, "Keep me posted" carries the area
+  /* From a regional page, "Request a pop-up" or "Suggest a host" carries the area
      (build.py page_region). The question starts already written, and the
-     request is counted as a regional interest request. */
-  var popup = "";
+     request is counted as a pop-up request or a host suggestion. */
+  var popup = "", host = "";
   try {
-    popup = (new URL(location.href).searchParams.get("popup") || "").replace(/[^A-Za-z .,&'-]/g, "").slice(0, 80).trim();
+    var area = function (k) { return (new URL(location.href).searchParams.get(k) || "").replace(/[^A-Za-z .,&'-]/g, "").slice(0, 80).trim(); };
+    popup = area("popup"); host = popup ? "" : area("host");
     var box = $("ask-message");
     if (popup && box && !box.value) box.value = "I'd like hands-on training near " + popup + ". The courses I'm interested in: ";
+    /* "Suggest a host": someone offering their own salon, or someone they know. */
+    if (host && box && !box.value) box.value = "I'd like to suggest a pop-up host near " + host +
+      " (me, or someone I know). Name, salon and how to reach them: ";
   } catch (e) { /* no area given; nothing lost */ }
 
   function say(text, kind) {
@@ -87,7 +91,7 @@
         form.hidden = true;
         say("Thank you. Your question has been sent, and we will answer at " + q.email + ".", "done");
         /* Counted, never identified: no name, address or message goes to analytics. */
-        track("generate_lead", { form: popup ? "popup_request" : "question", course_id: q.courseId || undefined });
+        track("generate_lead", { form: popup ? "popup_request" : (host ? "host_suggestion" : "question"), course_id: q.courseId || undefined });
       })
       .catch(function () {
         button.disabled = false;

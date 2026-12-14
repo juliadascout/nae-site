@@ -735,6 +735,7 @@ def page_region(r):
     <div data-live-classes data-studios="{E(','.join(r['classes']))}" data-near="{E(title)}">{cards}</div>
     <p style="margin:1rem 0 0"><a href="/classes/">See every workshop</a></p></div>"""
     notify_href = f"/contact/?popup={quote(title)}#ask"
+    host_href = f"/contact/?host={quote(title)}#ask"
     pages = [_AREA_BY_CITY[c] for c in r["areas"]]
     named = [t for t in r["towns"] if t not in r["areas"]]
     towns = ('<div class="acols">' + "".join(f'<a href="{p}">{E(c)}</a>' for c, _, p in pages)
@@ -754,10 +755,16 @@ def page_region(r):
   <div class="card"><h2 style="margin-bottom:.35rem">Courses you can start now</h2>
     <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">A few of our courses.
       <a href="/courses/">See all courses</a>.</p>{''.join(crow(c) for c in picks)}</div>
-  <div class="card"><h2 style="margin-bottom:.5rem">Hands-on training near {E(first)}</h2>
-    <p style="color:var(--ink-2)">We're adding hands-on locations near {E(title)}. Tell us which course
-      you're interested in and we'll keep you posted.</p>
-    <a class="btn btn-o" href="{notify_href}">Keep me posted</a></div>
+  <div class="card"><h2 style="margin-bottom:.5rem">Pop-ups near {E(first)}</h2>
+    <p style="color:var(--ink-2)">We're adding hands-on locations near {E(title)}, hosted at local salons.</p>
+    <div class="two-acts" style="display:flex;flex-wrap:wrap;gap:.8rem;margin-top:.9rem">
+      <div style="flex:1 1 15rem"><p style="margin:0 0 .5rem"><strong>Want a pop-up near you?</strong>
+        Tell us which course you're interested in and we'll keep you posted.</p>
+        <a class="btn btn-p" href="{notify_href}">Request a pop-up</a></div>
+      <div style="flex:1 1 15rem"><p style="margin:0 0 .5rem"><strong>Have a salon, or know someone who does?</strong>
+        Suggest yourself or someone you know as a pop-up host.</p>
+        <a class="btn btn-o" href="{host_href}">Suggest a host</a></div>
+    </div></div>
   <div class="card"><h2 style="margin-bottom:1rem">Towns in this area</h2>{towns}</div>
   <div class="card"><h2 style="margin-bottom:.9rem">Questions from {E(title)} students</h2><div class="faq">
     <details open><summary>{when_q[0]}</summary><p>{when_q[1]}</p></details>
