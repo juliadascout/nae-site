@@ -116,5 +116,9 @@
         "still": "media/videos/teeth-whitening.jpg"
       }
     }
+  },
+  "regions": {
+    "about": "Areas served cards, by region (build.py REGIONS): peel, york, toronto, hamilton, niagara. Write media/... as for studios; empty keeps the gradient. Waiting on Isha's approved photos (Julia, 14 Dec 2026).",
+    "peel": "", "york": "", "toronto": "", "hamilton": "", "niagara": ""
   }
 }
