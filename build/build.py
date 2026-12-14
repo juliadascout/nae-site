@@ -683,7 +683,6 @@ AREAS = [
  ("King City","loc-rch","/beauty-school-near-king-city-ontario-national-association-of-estheticians/"),
  ("Elgin Mills","loc-rch","/beauty-school-near-elgin-mills/"),("Bolton","loc-rch","/beauty-school-near-bolton/"),
  ("Pickering","loc-rch","/beauty-school-near-pickering/"),("Oshawa","loc-rch","/beauty-school-near-oshawa/"),
- ("St. Catharines","loc-stc","/beauty-school-near-st-catharines/"),
  # Niagara Falls and Fort Erie point at St. Catharines: Niagara Falls is no
  # longer a studio (Julia, 7 and 14 Dec 2026); its pop-ups are listed on /classes/.
  ("Niagara Falls","loc-stc","/beauty-school-near-niagara-falls/"),
@@ -723,7 +722,7 @@ REGIONS = [
   "towns": ["St. Catharines", "Niagara Falls", "Welland", "Thorold", "Fort Erie", "Niagara-on-the-Lake",
             "Grimsby", "Lincoln", "Port Colborne", "Pelham"],
   "title": "St. Catharines, Niagara Falls & Welland",
-  "areas": ["St. Catharines", "Niagara Falls", "Niagara-on-the-Lake", "Grimsby", "Lincoln", "Fort Erie",
+  "areas": ["Niagara Falls", "Niagara-on-the-Lake", "Grimsby", "Lincoln", "Fort Erie",
             "Port Colborne", "Wainfleet", "Cayuga"],
   "studio": "loc-stc", "classes": ["loc-stc", "loc-nf"], "inside": True, "popups": True},
 ]
@@ -1478,26 +1477,45 @@ def page_location(l):
         desc = f"Beauty and esthetics training in {l['name']}, {l['region']}. {len(cs)} courses."
     return (f"/locations/{slugify(l['name'])}/", f"{l['name']} Beauty School | {SITE['short']}", desc, body)
 
+def region_ph(r):
+    """The picture strip on a region card: its photo (content/media.json
+       "regions", by slug), or the studio card's gradient until one is there."""
+    src = media_url(_section("regions").get(r["slug"]))
+    if not src:
+        return '<div class="ph" aria-hidden="true"></div>'
+    return f'<div class="ph ph-img"><img src="{src}" alt="" loading="lazy" decoding="async"></div>'
+
 def page_areas():
-    # The regions first (REGIONS), each with its town pages under it; any town
-    # page that is in no region is listed after them.
-    out = []
+    # One card per region (REGIONS), like the studio cards on /locations/; the
+    # region's town pages sit under it as chips (Julia, 14 Dec 2026: the page
+    # was "objectively the worst"). A town page in no region joins the card of
+    # the studio it points at.
+    cards = []
     for r in REGIONS:
-        a = [_AREA_BY_CITY[c] for c in r["areas"]]
-        out.append(f'<h2 style="margin:1.6rem 0 .5rem"><a href="{region_path(r)}">{E(r["title"])}</a></h2>'
-                   f'<p style="color:var(--muted);margin:0 0 .8rem">{E(r["region"])} &middot; '
-                   f'<a href="{region_path(r)}">Workshops, pop-ups and the nearest studio</a></p><div class="acols">'
-                   + "".join(f'<a href="{p}">{E(c)}</a>' for c,_,p in a) + '</div>')
-    rest = [x for x in AREAS if x[0] not in REGION_OF]
-    if rest:
-        out.append('<h2 style="margin:1.6rem 0 .8rem">Other towns</h2><div class="acols">'
-                   + "".join(f'<a href="{p}">{E(c)}</a>' for c,_,p in rest) + '</div>')
+        l = next(x for x in LOCS if x["id"] == r["studio"])
+        status = (f"Studio in {l['name']}" if r["inside"]
+                  else "Hands-on training coming soon. Start the theory now.")
+        towns = [_AREA_BY_CITY[c] for c in r["areas"]]
+        towns += [x for x in AREAS if x[0] not in REGION_OF and r["slug"] == "toronto"]
+        chips = "".join(f'<a class="achip" href="{p}">{E(c)}</a>' for c, _, p in towns)
+        cards.append(f'<div class="acard"><a class="lcard" href="{region_path(r)}">{region_ph(r)}'
+                     f'<div class="bd"><p class="eyebrow">{E(r["region"])}</p><h2>{E(r["title"])}</h2>'
+                     f'<p>{E(status)}</p></div></a>'
+                     + (f'<div class="achips">{chips}</div>' if chips else "") + '</div>')
+    first = REGIONS[0]["title"]
     return ("/areas-served/", f"Areas Served | {SITE['short']}",
-            f"{len(AREAS)} areas across Niagara Region, Hamilton and the GTA.",
+            f"Beauty courses across Niagara, Hamilton, Toronto, York and Peel: studios, workshops and pop-ups.",
             f'<div class="wrap pad"><p class="eyebrow">Areas served</p>'
-            f'<h1 style="margin-bottom:.7rem">Where students travel from</h1>'
-            f'<p class="lede" style="margin-bottom:1.4rem">Pick your area to see upcoming workshops, pop-ups and the studio closest to you.</p>'
-            + "".join(out) + '</div>')
+            f'<h1 style="margin-bottom:.7rem">Where we teach</h1>'
+            f'<p class="lede" style="margin-bottom:1.4rem">Pick your area to see courses, upcoming workshops and hands-on training near you.</p>'
+            f'<div class="lcards acards">{"".join(cards)}</div>'
+            f'<div class="card" style="margin-top:1.6rem"><h2 style="margin-bottom:.4rem">Don\'t see your town?</h2>'
+            f'<p style="color:var(--ink-2)">We\'re adding pop-ups at local salons. Tell us where you\'d like one, '
+            f'or suggest a salon that could host.</p>'
+            f'<div style="display:flex;flex-wrap:wrap;gap:.8rem;margin-top:.8rem">'
+            f'<a class="btn btn-p" href="/contact/?popup=my%20area#ask">Request a pop-up</a>'
+            f'<a class="btn btn-o" href="/contact/?host=my%20area#ask">Suggest a host</a></div></div>'
+            '</div>')
 
 def page_contact():
     rows = "".join(f'<div><dt>{E(l["name"])}</dt><dd style="font-size:.86rem">{E(loc_addr(l))}</dd></div>'
