@@ -2,6 +2,7 @@
    the timeline and the consent kept. Synthetic people only. */
 import { makeDb, SCHEMA } from './d1-shim.mjs';
 import { noteLead, nextStage, addEvent } from '../leads.js';
+import { recordEnrolment } from '../enrolments.js';
 
 let pass = 0, fail = 0;
 const check = (n, c, d = '') => { c ? (pass++, console.log(`  PASS  ${n}`)) : (fail++, console.log(`  FAIL  ${n}${d ? '  [' + String(d).slice(0, 200) + ']' : ''}`)); };
@@ -58,6 +59,21 @@ let threw = false;
 try { r = await noteLead(broken, { email: 'x@inbox.example.ca', source: 'enquiry' }); await addEvent(broken, 'id', 'note', 'x'); } catch (e) { threw = true; }
 check('a database failure is logged, never thrown', !threw && r === null);
 check('no binding at all is survivable', (await noteLead({}, { email: 'x@inbox.example.ca' })) === null);
+
+/* ------------------------------- before migration 0008 reaches a database */
+{
+  const OLD = SCHEMA.split('\n').filter((l) => !/ADD COLUMN (channel|src|heard)\b/.test(l)).join('\n');
+  const e2 = { ENROLMENTS: makeDb(OLD) };
+  const r1 = await noteLead(e2, { email: 'early@example.ca', source: 'enquiry', stage: 'new', channel: 'meta_ads', src: '{}', heard: 'friend' });
+  const r2 = await noteLead(e2, { email: 'early@example.ca', source: 'checkout', stage: 'enrolled', channel: 'search' });
+  check('without the channel columns a lead is still created and moved', r1?.created === true && r2?.stage === 'enrolled');
+  const rec = await recordEnrolment(e2, { provider: 'stripe', sessionId: 'cs_x', courseId: 'crs-a', total: 113, channel: 'meta_ads' });
+  check('...and a paid sale is still recorded', rec === 'new');
+  const lead2 = await noteLead(env, { email: 'tagged@example.ca', source: 'enquiry', stage: 'new', channel: 'meta_ads', heard: 'friend' });
+  await noteLead(env, { email: 'tagged@example.ca', source: 'checkout', stage: 'enrolled', channel: 'search' });
+  const t = await lead('tagged@example.ca');
+  check('with them, the first channel known is kept', lead2?.created && t.channel === 'meta_ads' && t.heard === 'friend');
+}
 
 console.log(`\n  ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -23,6 +23,8 @@
        currency, subtotal, tax, total, payerName, payerEmail, locationId,
        paymentStatus, stage, items: [{label, value}], paidAt, livemode,
        channel, src, heard } */
+import { noChannelFallback } from "./leads.js";
+
 const changes = (r) => (r && r.meta && r.meta.changes) ?? (r && r.changes) ?? 0;
 
 /* Returns "new" for a sale recorded now, "repeat" for one already recorded
@@ -31,7 +33,7 @@ export async function recordEnrolment(env, sale) {
   if (!env.ENROLMENTS) return "off";
   try {
     const now = new Date().toISOString();
-    const r = await env.ENROLMENTS.prepare(
+    const r = await noChannelFallback(() => env.ENROLMENTS.prepare(
       `INSERT OR IGNORE INTO enrolments
         (id, created_at, source, course_id, course_name, with_kit, currency,
          subtotal, tax, total, payer_name, payer_email, location_id,
@@ -52,7 +54,26 @@ export async function recordEnrolment(env, sale) {
       sale.discount ?? null,
       /* Where the buyer came from (channel.js), for the ROI sheet. */
       sale.channel || null, sale.src || null, sale.heard || null,
-    ).run();
+    ).run(),
+      () => env.ENROLMENTS.prepare(
+      `INSERT OR IGNORE INTO enrolments
+        (id, created_at, source, course_id, course_name, with_kit, currency,
+         subtotal, tax, total, payer_name, payer_email, location_id,
+         payment_status, stage, stage_since,
+         provider, stripe_session_id, stripe_payment_intent, discount)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      /* "checkout-multi": priced at the multi-course rate (secondcourse.js
+         reads it back to give the first course's credit only once). */
+      crypto.randomUUID(), now, sale.secondCourse ? "checkout-multi" : "checkout", sale.courseId || "", sale.courseName || sale.courseId || "",
+      sale.withKit ? 1 : 0, sale.currency || "CAD",
+      sale.subtotal ?? null, sale.tax ?? null, sale.total ?? null,
+      sale.payerName || null, sale.payerEmail || null,
+      typeof sale.locationId === "string" && sale.locationId ? sale.locationId.slice(0, 40) : null,
+      sale.paymentStatus || null, sale.stage || "paid", now,
+      sale.provider || "stripe", sale.sessionId || null, sale.paymentIntent || null,
+      sale.discount ?? null,
+    ).run());
     return changes(r) === 1 ? "new" : "repeat";
   } catch (e) {
     /* Loud, and only here. The buyer is not told, because nothing about their

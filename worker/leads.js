@@ -57,20 +57,25 @@ export async function noteLead(env, f) {
       stage = f.stage || "new";
       /* INSERT OR IGNORE: two arrivals for one new person at the same moment
          both try to create them; the second finds the first's row below. */
-      const r = await db.prepare(
+      const r = await noChannelFallback(() => db.prepare(
         `INSERT OR IGNORE INTO leads (id, created_at, updated_at, email, name, phone, course_id, location_id, source, stage, stage_since,
                                       channel, src, heard)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(id, now, now, email, clean(f.name, 120) || null, clean(f.phone, 40) || null,
              f.courseId || null, f.locationId || null, f.source || "manual", stage, now,
-             f.channel || null, f.src || null, clean(f.heard, 120) || null).run();
+             f.channel || null, f.src || null, clean(f.heard, 120) || null).run(),
+      () => db.prepare(
+        `INSERT OR IGNORE INTO leads (id, created_at, updated_at, email, name, phone, course_id, location_id, source, stage, stage_since)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(id, now, now, email, clean(f.name, 120) || null, clean(f.phone, 40) || null,
+             f.courseId || null, f.locationId || null, f.source || "manual", stage, now).run());
       created = ((r && r.meta && r.meta.changes) ?? (r && r.changes) ?? 0) === 1;
       if (!created) return noteLead(env, f);
     } else {
       id = found.id;
       stage = nextStage(found.stage, f.stage || "new");
       const moved = stage !== found.stage;
-      await db.prepare(
+      await noChannelFallback(() => db.prepare(
         `UPDATE leads SET updated_at = ?,
                 name = COALESCE(name, ?), phone = COALESCE(phone, ?),
                 course_id = COALESCE(?, course_id), location_id = COALESCE(?, location_id),
@@ -81,7 +86,17 @@ export async function noteLead(env, f) {
       ).bind(now, clean(f.name, 120) || null, clean(f.phone, 40) || null,
              f.courseId || null, f.locationId || null,
              f.channel || null, f.src || null, clean(f.heard, 120) || null,
-             stage, moved ? 1 : 0, now, moved ? 1 : 0, id).run();
+             stage, moved ? 1 : 0, now, moved ? 1 : 0, id).run(),
+        () => db.prepare(
+        `UPDATE leads SET updated_at = ?,
+                name = COALESCE(name, ?), phone = COALESCE(phone, ?),
+                course_id = COALESCE(?, course_id), location_id = COALESCE(?, location_id),
+                stage = ?, stage_since = CASE WHEN ? THEN ? ELSE stage_since END,
+                lost_reason = CASE WHEN ? THEN NULL ELSE lost_reason END
+          WHERE id = ?`,
+      ).bind(now, clean(f.name, 120) || null, clean(f.phone, 40) || null,
+             f.courseId || null, f.locationId || null,
+             stage, moved ? 1 : 0, now, moved ? 1 : 0, id).run());
       if (moved) await addEvent(env, id, "stage", `${found.stage} → ${stage}`);
     }
     if (f.event) await addEvent(env, id, f.event.kind, f.event.detail);
@@ -95,6 +110,17 @@ export async function noteLead(env, f) {
   } catch (e) {
     console.error("lead not recorded:", f && f.source, e.message);
     return null;
+  }
+}
+
+/* Migration 0008 adds channel, src and heard. Until it has been applied to a
+   database, write the record without them rather than lose the lead. */
+export async function noChannelFallback(withChannel, without) {
+  try { return await withChannel(); }
+  catch (e) {
+    if (!/no such column|has no column named/i.test(e.message || "")) throw e;
+    console.error("channel columns missing (apply migration 0008); saved without them");
+    return without();
   }
 }
 
