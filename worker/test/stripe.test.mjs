@@ -334,5 +334,34 @@ for (const path of ['/api/checkout/order', '/api/checkout/capture']) {
   check('...and the page they return to says it is done', back.paid === true && back.pending === false && back.total === '0.00', JSON.stringify(back));
 }
 
+/* ------------------------------------------- where the buyer came from */
+{
+  const src = { f: { s: 'facebook', m: 'paid', c: 'dec-lashes', l: '/courses/x/', at: '2026-12-10' }, last: { s: 'facebook', m: 'paid', c: 'dec-lashes', fb: 1 } };
+  res = await post('/api/checkout/session', { courseId, withKit: false, locationId: studioId, returnPath: `/courses/${course.slug}/`, source: src });
+  const sp = calls.filter((c) => c.url.endsWith('/v1/checkout/sessions') && c.method === 'POST').pop().body;
+  check('the page\'s touches ride on the session as metadata', JSON.parse(sp.get('metadata[src]') || '{}').last?.m === 'paid', sp.get('metadata[src]'));
+  check('Stripe\'s page asks "How did you hear about us?", optional', sp.get('custom_fields[0][key]') === 'heard' && sp.get('custom_fields[0][optional]') === 'true'
+    && sp.get('custom_fields[0][type]') === 'dropdown' && sp.get('custom_fields[0][dropdown][options][0][value]') === 'instagram');
+  res = await post('/api/checkout/session', { courseId, withKit: false, locationId: studioId, returnPath: `/courses/${course.slug}/`, source: 'nonsense' });
+  const np = calls.filter((c) => c.url.endsWith('/v1/checkout/sessions') && c.method === 'POST').pop().body;
+  check('junk instead of touches: nothing kept, the session still made', res.status === 200 && !np.has('metadata[src]'));
+
+  await hook({ id: 'evt_src', type: 'checkout.session.completed', data: { object: sessionObj({
+    id: 'cs_test_SRC1234567', payment_intent: 'pi_test_SRC', customer_details: { name: 'Ad Clicker', email: 'ads@inbox.example.ca' },
+    metadata: { ...sessionObj().metadata, src: JSON.stringify(src) } }) } });
+  await settle();
+  const r1 = await rowFor('cs_test_SRC1234567');
+  check('a sale from a tagged Meta ad is recorded as Meta ads', r1?.channel === 'meta_ads' && JSON.parse(r1.src).f.c === 'dec-lashes', JSON.stringify(r1));
+  const l1 = await env.ENROLMENTS.prepare('SELECT * FROM leads WHERE email = ?').bind('ads@inbox.example.ca').first();
+  check('...and so is the buyer\'s lead', l1?.channel === 'meta_ads');
+
+  await hook({ id: 'evt_heard', type: 'checkout.session.completed', data: { object: sessionObj({
+    id: 'cs_test_HRD1234567', payment_intent: 'pi_test_HRD', customer_details: { name: 'Friend Sent', email: 'friend@inbox.example.ca' },
+    custom_fields: [{ key: 'heard', type: 'dropdown', dropdown: { value: 'friend' } }] }) } });
+  await settle();
+  const r2 = await rowFor('cs_test_HRD1234567');
+  check('no touches, "a friend" on Stripe\'s page: word of mouth', r2?.channel === 'referral' && r2?.heard === 'friend', JSON.stringify(r2));
+}
+
 console.log(`\n  ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

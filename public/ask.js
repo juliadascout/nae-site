@@ -64,6 +64,9 @@
       courseId: $("ask-course").value,
       message: $("ask-message").value.trim(),
       website: $("ask-website").value,
+      heard: $("ask-heard") ? $("ask-heard").value : "",
+      /* Where they came from (src.js), for the ROI sheet. */
+      source: window.naeSource ? window.naeSource() : null,
       elapsed: Date.now() - opened,
     };
     if (!q.name) return say("Please tell us your name.");

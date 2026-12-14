@@ -104,6 +104,8 @@
     var a = { website: $("website").value, elapsed: Date.now() - opened, courses: checked(),
               declared: $("declared").checked, marketing: $("marketing").checked, password: $("password").value };
     TEXT.forEach(function (k) { a[k] = $(k).value.trim(); });
+    /* Where they came from (src.js), for the ROI sheet. */
+    a.source = window.naeSource ? window.naeSource() : null;
 
     var need = [["name", "Please tell us your full name."],
                 ["email", "Please enter your email address."],

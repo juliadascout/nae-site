@@ -13,6 +13,7 @@ import { WELCOME_PATH, handleWelcome } from "./welcome.js";
 import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
 import { loadLive, classesPage, isRegionPage } from "./workshops.js";
 import { holidayDeal, dealTag } from "./holiday.js";
+import { ROI_PATH, handleRoi } from "./roi.js";
 
 /* The site is static. This Worker serves it, and adds the endpoints a
    checkout needs, because a checkout cannot be done safely from the page alone:
@@ -149,6 +150,12 @@ export default {
       /* A question from the Contact page (enquiries.js). */
       if (path === ENQUIRY_PATH && request.method === "POST") {
         return handleEnquiry(request, env, ctx, prices);
+      }
+      /* The weekly numbers for the ROI sheet (roi.js): counts only, behind a
+         secret the sheet's script holds. */
+      if (path === ROI_PATH) {
+        try { return await handleRoi(request, env, url, { catalogue: (await live()).catalogue, bookingConfig }); }
+        catch (e) { return fail(500, "Not available just now", e.message); }
       }
       /* A scholarship application from /scholarship/ (scholarship.js). */
       if (path === SCHOLARSHIP_PATH && request.method === "POST") {

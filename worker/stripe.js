@@ -1,5 +1,6 @@
 import { recordEnrolment, setStage, enrolmentNotice, tellEnrolment } from "./enrolments.js";
 import { noteLead } from "./leads.js";
+import { HEARD, packSource, unpackSource, channelOf } from "./channel.js";
 import { offerQuote, findOffer, whenText, offerPath, workshopDays } from "./blackfriday.js";
 import { recordWorkshop } from "./booking.js";
 
@@ -141,6 +142,10 @@ export async function createSession(request, env, quote, origin, catalogue = {},
   /* A 12 days of Christmas price (holiday.js): the webhook checks the total
      at the time the session was made, and no code goes on top. */
   if (!offerId && q.deal) meta.deal = q.deal.id;
+  /* Where the buyer came from (channel.js), for the weekly ROI sheet. Only a
+     label: nothing about the price or the sale reads it. */
+  const src = packSource(body.source);
+  if (src) meta.src = src;
   if (secondCourse && !offerId && q.secondCourse) {
     meta.second_course = "1";
     /* The credit this session used, so the webhook prices it the same way. */
@@ -180,6 +185,15 @@ export async function createSession(request, env, quote, origin, catalogue = {},
     allow_promotion_codes: !offerId && !meta.second_course && !meta.deal,
     /* The account that earned the second-course price is the one that pays. */
     ...(customerEmail ? { customer_email: customerEmail } : {}),
+    /* One optional question on Stripe's page, for the ROI sheet: answers
+       the visits a link cannot explain (a friend, a typed address). */
+    custom_fields: [{
+      key: "heard",
+      label: { type: "custom", custom: "How did you hear about us?" },
+      type: "dropdown",
+      optional: true,
+      dropdown: { options: HEARD.map(([value, label]) => ({ value, label })) },
+    }],
     metadata: meta,
     /* On the payment too: refunds and disputes arrive naming the payment,
        and this says which course it was without a lookup. */
@@ -192,6 +206,8 @@ export async function createSession(request, env, quote, origin, catalogue = {},
     const total = q.amount && q.amount.value;
     await noteLead(env, {
       email: buyerEmail, courseId, locationId: locationId || null, source: "checkout", stage: "new",
+      /* Where they came from (channel.js), for the ROI sheet. */
+      channel: channelOf(unpackSource(src)), src: src ? JSON.stringify(unpackSource(src)) : null,
       event: { kind: "checkout started", detail: `Opened Stripe checkout for ${q.items[0].name}${withKit ? " with kit" : ""}${total ? ` (${total} ${q.amount.currency_code})` : ""}, not paid yet` },
     });
   }
@@ -294,7 +310,18 @@ function saleFrom(s, catalogue) {
     items: itemsFromTag(md.items),
     paidAt: new Date((s.created || Date.now() / 1000) * 1000).toISOString(),
     livemode: s.livemode === true,
+    ...attribution(s),
   };
+}
+
+/* Where the buyer came from: the page's touches (metadata src) and their
+   answer to "How did you hear about us?" on Stripe's page. */
+function attribution(s) {
+  const md = s.metadata || {};
+  const field = (s.custom_fields || []).find((f) => f && f.key === "heard");
+  const heard = (field && field.dropdown && field.dropdown.value) || null;
+  const src = md.src ? unpackSource(md.src) : null;
+  return { channel: channelOf(src, heard), src: src ? JSON.stringify(src) : null, heard };
 }
 
 /* The buyer, onto the lead record: enrolled once paid, and the sale linked
@@ -307,6 +334,7 @@ async function leadFromSale(env, sale, paid) {
       ? { kind: "paid", detail: `Paid ${sale.total != null ? sale.total.toFixed(2) : "?"} ${sale.currency} for ${sale.courseName}${sale.withKit ? " with kit" : ""}` }
       : { kind: "payment pending", detail: `Bank payment for ${sale.courseName} is clearing` },
     consent: paid ? "implied_purchase" : null,
+    channel: sale.channel, src: sale.src, heard: sale.heard,
   });
   if (lead && env.ENROLMENTS) {
     try { await env.ENROLMENTS.prepare("UPDATE enrolments SET lead_id = ? WHERE stripe_session_id = ?").bind(lead.id, sale.sessionId).run(); }
