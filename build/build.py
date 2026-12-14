@@ -113,6 +113,13 @@ if SITE["legacy"] == SITE["domain"]:
 SITE["url"] = SITE["domain"] + BASE
 LEGACY = SITE["legacy"]
 
+# The phone number as a tap-to-call link. Most visitors are on a phone, and
+# assets/events.js counts a tap on any tel: link as phone_click - a number left as
+# plain text can be neither tapped nor counted (audit, 14 Dec 2026: 1 phone_click
+# in 4,483 sessions while the number sat as text in the bar on every page).
+_TEL_DIGITS = re.sub(r"\D", "", SITE["phone"])
+TEL = f'<a href="tel:+1{_TEL_DIGITS}">{html.escape(SITE["phone"])}</a>'
+
 # Root-relative addresses in a finished page: any attribute value starting with a
 # single "/", every entry of a srcset, and url(/...) in inline styles.
 _ROOT_ATTR = re.compile(r'(\s(?!srcset=)[\w:.-]+=)(["\'])/(?!/)')
@@ -1408,7 +1415,7 @@ def page_location(l):
     <hr class="r"><dl class="specs q">
       <div><dt>{'Postal code' if l.get('showAddress')=='postal' else 'Address'}</dt>
         <dd style="font-size:.92rem">{E(addr)}</dd></div>
-      <div><dt>Phone</dt><dd>{E(SITE['phone'])}</dd></div>
+      <div><dt>Phone</dt><dd>{TEL}</dd></div>
       <div><dt>Courses here</dt><dd>{len(cs)} of {len(COURSES)}</dd></div>
       <div><dt>Enrolling</dt><dd>Yes<small>current intake</small></dd></div></dl></div>
   {tour_html}<div class="card"><h2 style="margin-bottom:.35rem">Courses taught here</h2>
@@ -1470,7 +1477,7 @@ def page_contact():
       f"""<div class="wrap pad"><div class="two"><div class="stack"><div class="card">
       <p class="eyebrow">Get in touch</p><h1 style="margin-bottom:.8rem">Contact</h1>
       <p class="lede">Ask about any course, or arrange a call.</p><hr class="r">
-      <dl class="specs q"><div><dt>Phone</dt><dd>{E(SITE['phone'])}</dd></div>
+      <dl class="specs q"><div><dt>Phone</dt><dd>{TEL}</dd></div>
       <div><dt>Email</dt><dd style="font-size:.84rem">{E(SITE['email'])}</dd></div>{rows}</dl>
       </div>
       <div class="card" id="ask">
@@ -1569,7 +1576,7 @@ def page_scholarship():
           <div><dt>Apply by</dt><dd>November 30, 2026</dd></div>
           <div class="sch-wide"><dt>How to apply</dt><dd>Please fill out the application below by November 30</dd></div></dl>
         <p class="fine" style="margin-top:.8rem">It takes about 15 minutes. Your answers are saved on this device as you type,
-          so you can come back to finish. Questions? <a href="/contact/">Contact us</a> or call {E(SITE['phone'])}.</p>
+          so you can come back to finish. Questions? <a href="/contact/">Contact us</a> or call {TEL}.</p>
       </div>
 
       <div class="card" id="apply">
@@ -1627,7 +1634,7 @@ def page_scholarship():
           <label class="hp" aria-hidden="true">Leave this empty <input id="sch-website" type="text" tabindex="-1" autocomplete="off"></label>
           <button class="btn btn-p sch-go" type="submit">Submit my application</button>
         </form>
-        <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} or call {E(SITE['phone'])} instead.</p></noscript>
+        <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} or call {TEL} instead.</p></noscript>
         <p class="fine">We use your application to consider you for the scholarship and to contact you about it, and keep it with
           NAE's records. More in our <a href="/privacy/">privacy policy</a>.</p>
       </div>
@@ -1802,7 +1809,7 @@ def promo_lines():
         (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", PROMO_CLASSES),
         ("Every course finishes with a certificate of completion. Kits are always optional.", "See the courses", PROMO_CLASSES),
         ("Taught by instructors who work in their subject every day.", "Meet the team", "/our-team/"),
-        (f"Not sure which course fits? Talk to us: {SITE['phone']}.", "Book a call", SITE["booking"]),
+        (f"Not sure which course fits? Talk to us: {TEL}.", "Book a call", SITE["booking"]),
     ]
 
 def promo_banner(path):
@@ -1868,7 +1875,7 @@ def page_black_friday():
         <a class="btn" href="/courses/">Browse Courses</a>
       </div>
       <p class="fine">Prices are per person, plus HST. Kits are optional and priced separately. A certificate of completion is issued when you finish.
-        Questions? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p>
+        Questions? Call {TEL} or email {E(SITE['email'])}.</p>
       </div>
       <script src="/blackfriday.js" defer></script>""")
 
@@ -1961,7 +1968,7 @@ def page_classes():
         <a class="btn" href="/courses/">Browse Courses</a>
       </div>
       <p class="fine">Prices are per person, plus HST. Kits are optional and priced separately.
-        Questions? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p>
+        Questions? Call {TEL} or email {E(SITE['email'])}.</p>
       </div>
       <script>(function(){{var t=new Date().toISOString().slice(0,10);
       document.querySelectorAll('[data-until]').forEach(function(c){{if(c.getAttribute('data-until')<t)c.remove();}});}})();</script>
@@ -2011,7 +2018,7 @@ def page_book():
       <p class="lede" data-plan></p>
       <p class="co-msg" data-msg hidden></p>
       <div data-mine hidden><h2 class="sch-h">Your sessions</h2><ul class="dash-list" data-mine-list></ul>
-        <p class="fine">Need to change a session? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p></div>
+        <p class="fine">Need to change a session? Call {TEL} or email {E(SITE['email'])}.</p></div>
       <div data-pick hidden>
         <div data-classes hidden><h2 class="sch-h">Upcoming classes</h2>
           <p class="fine" style="margin:0 0 .6rem">Join a dated class for this course. Your spot is confirmed by email once your instructor is set.</p>
@@ -2282,7 +2289,7 @@ def page_account():
           <button class="btn btn-p" type="submit">Sign in</button>
         </form>
         <p class="fine" data-forgot-link hidden><a href="#forgot" data-show="forgot">Forgotten your password?</a></p>
-        <p class="fine" data-forgot-call>Forgotten your password? Call {E(SITE['phone'])} or email {E(SITE['email'])}
+        <p class="fine" data-forgot-call>Forgotten your password? Call {TEL} or email {E(SITE['email'])}
           and we will set you a new one.</p>
         <hr class="r">
         <h2 style="margin-bottom:.4rem">New here?</h2>
@@ -2413,7 +2420,7 @@ def page_account():
             <p><a class="btn btn-p" href="/courses/">Browse courses</a>
               <a class="btn btn-g" href="{SITE["booking"]}" rel="noopener">Book a call</a></p>
           </div>
-          <p class="fine">Questions about a course you have paid for? Call {E(SITE['phone'])} or email
+          <p class="fine">Questions about a course you have paid for? Call {TEL} or email
             {E(SITE['email'])}.</p>
         </section>
 
@@ -2446,7 +2453,7 @@ def page_account():
             {fld("Phone", "me-phone", "tel", "tel", ' maxlength="40"')}
             <button class="btn btn-p" type="submit">Save</button>
           </form>
-          <p class="fine">To change your email address or close your account, call {E(SITE['phone'])} or
+          <p class="fine">To change your email address or close your account, call {TEL} or
             email {E(SITE['email'])}.</p>
         </section>
 
@@ -2500,7 +2507,7 @@ def page_account():
           <li>We keep your name, your email, your phone number if you give it, and your password in a
             form that cannot be read back by anyone, including us.</li>
           <li>Making an account does not sign you up for marketing email.</li>
-          <li>To change your email address or close your account, call {E(SITE['phone'])} or
+          <li>To change your email address or close your account, call {TEL} or
             email {E(SITE['email'])}.</li>
         </ul>
         <p class="fine">More in our <a href="/privacy/">privacy policy</a>.</p>
@@ -2635,6 +2642,25 @@ def stable_anchors(h):
         h, count=1, flags=re.I)
 
 
+_NAE_TEL = re.compile(r"\(?\b289\)?[-. \u00a0]?968[-. \u00a0]?2028\b")
+def link_phone(h):
+    """NAE's number in the WordPress posts is plain text ("naeinc.ca | ... |
+       289-968-2028", "Call now at 2899682028!"), so on a phone it can be
+       neither tapped nor counted as a phone_click (see TEL). Only text between
+       tags is touched, never inside a tag, an existing link, a script or a style,
+       and only NAE's own number: other numbers in old posts belong to other people."""
+    out, skip = [], 0
+    for part in re.split(r"(<[^>]*>)", h):
+        if part.startswith("<"):
+            m = re.match(r"<(/?)(a|script|style|textarea|title)\b", part, re.I)
+            if m: skip = max(0, skip + (-1 if m.group(1) else 1))
+            out.append(part)
+        elif skip:
+            out.append(part)
+        else:
+            out.append(_NAE_TEL.sub(lambda m: f'<a href="tel:+1{_TEL_DIGITS}">{m.group(0)}</a>', part))
+    return "".join(out)
+
 def tidy_body(h):
     """Three defects that came across with the WordPress content.
 
@@ -2663,6 +2689,7 @@ def tidy_body(h):
        pixel, so a re-export of the corpus cannot bring one back."""
     h = re.sub(r'<form\b[^>]*paypal\.com[^>]*>.*?</form>', '', h, flags=re.S | re.I)
     h = re.sub(r'<img\b[^>]*paypalobjects\.com[^>]*>', '', h, flags=re.I)
+    h = link_phone(h)
 
     """Remap in document order, not by sorted level.
 
