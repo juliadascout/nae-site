@@ -148,6 +148,22 @@ const off = calls.filter((c) => c.url.endsWith('/v1/checkout/sessions') && c.met
 check('a return address off this site is replaced, not followed', off.get('success_url').startsWith('https://beautycourse.ca/courses/?paid='), off.get('success_url'));
 check('no kit, no kit line', !off.has('line_items[1][price_data][unit_amount]') && off.get('metadata[with_kit]') === '0');
 
+check('no email from the page, none sent to Stripe', !p.has('customer_email') && !off.has('customer_email'));
+
+/* The email asked for on the course page: on to Stripe, and onto the lead
+   record before any payment, so a checkout never paid can be followed up. */
+res = await post('/api/checkout/session', { courseId, withKit: false, locationId: studioId, returnPath: `/courses/${course.slug}/`, email: '  Sam.Buyer@Example.ca ' });
+const withMail = calls.filter((c) => c.url.endsWith('/v1/checkout/sessions') && c.method === 'POST').pop().body;
+check('the page\'s email is handed to Stripe, trimmed', res.status === 200 && withMail.get('customer_email') === 'Sam.Buyer@Example.ca', withMail.get('customer_email'));
+const startedLead = await env.ENROLMENTS.prepare("SELECT id, stage, source, course_id FROM leads WHERE email = 'sam.buyer@example.ca'").first();
+check('...and a lead is recorded before payment, as new', startedLead && startedLead.stage === 'new' && startedLead.source === 'checkout' && startedLead.course_id === courseId, JSON.stringify(startedLead));
+const startedEvent = startedLead && await env.ENROLMENTS.prepare("SELECT kind, detail FROM lead_events WHERE lead_id = ? AND kind = 'checkout started'").bind(startedLead.id).first();
+check('...with a timeline line saying checkout was started, not paid', startedEvent && /not paid yet/.test(startedEvent.detail), JSON.stringify(startedEvent));
+check('...and no marketing consent is assumed from it', !(await env.ENROLMENTS.prepare("SELECT 1 FROM consents WHERE email = 'sam.buyer@example.ca'").first()));
+res = await post('/api/checkout/session', { courseId, email: 'not an email' });
+const badMail = calls.filter((c) => c.url.endsWith('/v1/checkout/sessions') && c.method === 'POST').pop().body;
+check('a malformed email is not sent to Stripe and makes no lead', res.status === 200 && !badMail.has('customer_email'));
+
 res = await post('/api/checkout/session', { courseId: 'crs-nope' });
 check('an unknown course is refused', res.status === 400);
 res = await post('/api/checkout/session', { courseId: cappedId });
