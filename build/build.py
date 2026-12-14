@@ -46,6 +46,13 @@ LOCS     = json.load(open(f"{DATA}/locations.json"))["locations"]
 # that only existed in one shell would vanish from the next person's rebuild,
 # and the site would go quietly dark again. NAE_GA4_ID still overrides it, for
 # testing against a separate property.
+# "How did you hear about us?" on the Contact form. Keep in step with HEARD in
+# worker/channel.js, which also puts it on Stripe's payment page.
+HEARD = [("instagram", "Instagram"), ("facebook", "Facebook"), ("tiktok", "TikTok"),
+         ("google", "Google search"), ("friend", "A friend or family member"),
+         ("salon", "An instructor or salon"), ("indeed", "Indeed or a job site"),
+         ("email", "An email from NAE"), ("other", "Somewhere else")]
+
 GA4_ID = os.environ.get("NAE_GA4_ID", "G-T7PT7JBB74").strip()
 # Google Tag Manager container (Jules, 10 Nov 2026). It carries its own GA4
 # property (G-FVZYNR4LZN at install), separate from GA4_ID above, so the two
@@ -552,7 +559,8 @@ def shell(title, desc, path, body, canonical=None):
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{E(canon)}">
 <meta property="og:image" content="{SITE['url']}/brand/nae-og-share-1200x630.png">
-<meta name="twitter:card" content="summary_large_image">{robots}{guard}{ga_tag()}{gtm_tag()}{meta_tag()}
+<meta name="twitter:card" content="summary_large_image">
+<script src="/src.js" defer></script>{robots}{guard}{ga_tag()}{gtm_tag()}{meta_tag()}
 </head><body>
 {gtm_noscript()}{promo_banner(path)}<header class="hdr"><div class="wrap">
   <a class="brand" href="/"><picture>
@@ -1465,6 +1473,9 @@ def page_contact():
     # that comes back with it filled in is thanked and dropped.
     options = "".join(f'<option value="{E(c["id"])}">{E(c["name"])}</option>'
                       for c in sorted(COURSES, key=lambda c: c["name"].lower()))
+    # Optional, for the ROI sheet: answers the visits a link cannot explain.
+    # The same list Stripe's page asks (worker/channel.js HEARD).
+    heard = "".join(f'<option value="{v}">{E(l)}</option>' for v, l in HEARD)
     fld = _fld
     return ("/contact/", f"Contact | {SITE['short']}", "Get in touch about courses and enrolment.",
       f"""<div class="wrap pad"><div class="two"><div class="stack"><div class="card">
@@ -1484,6 +1495,8 @@ def page_contact():
           <label class="fld"><span>Course (optional)</span><select id="ask-course">
             <option value="">Not sure yet, or more than one</option>{options}</select></label>
           <label class="fld"><span>Your question</span><textarea id="ask-message" required maxlength="2000"></textarea></label>
+          <label class="fld"><span>How did you hear about us? (optional)</span><select id="ask-heard">
+            <option value="">Choose one</option>{heard}</select></label>
           <label class="hp" aria-hidden="true">Leave this empty <input id="ask-website" type="text" tabindex="-1" autocomplete="off"></label>
           <button class="btn btn-p" type="submit">Send my question</button>
         </form>

@@ -41,6 +41,8 @@ export function nextStage(current, wanted) {
      stage,           // where this puts them: new | booked | enrolled ...
      event: { kind, detail },
      consent,         // implied_inquiry | implied_purchase | null
+     channel, src, heard,  // where they came from (channel.js); kept from
+                           // the first time it is known, never overwritten
    }) -> { id, created, stage } or null */
 export async function noteLead(env, f) {
   const db = env.ENROLMENTS;
@@ -56,10 +58,12 @@ export async function noteLead(env, f) {
       /* INSERT OR IGNORE: two arrivals for one new person at the same moment
          both try to create them; the second finds the first's row below. */
       const r = await db.prepare(
-        `INSERT OR IGNORE INTO leads (id, created_at, updated_at, email, name, phone, course_id, location_id, source, stage, stage_since)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR IGNORE INTO leads (id, created_at, updated_at, email, name, phone, course_id, location_id, source, stage, stage_since,
+                                      channel, src, heard)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(id, now, now, email, clean(f.name, 120) || null, clean(f.phone, 40) || null,
-             f.courseId || null, f.locationId || null, f.source || "manual", stage, now).run();
+             f.courseId || null, f.locationId || null, f.source || "manual", stage, now,
+             f.channel || null, f.src || null, clean(f.heard, 120) || null).run();
       created = ((r && r.meta && r.meta.changes) ?? (r && r.changes) ?? 0) === 1;
       if (!created) return noteLead(env, f);
     } else {
@@ -70,11 +74,13 @@ export async function noteLead(env, f) {
         `UPDATE leads SET updated_at = ?,
                 name = COALESCE(name, ?), phone = COALESCE(phone, ?),
                 course_id = COALESCE(?, course_id), location_id = COALESCE(?, location_id),
+                channel = COALESCE(channel, ?), src = COALESCE(src, ?), heard = COALESCE(heard, ?),
                 stage = ?, stage_since = CASE WHEN ? THEN ? ELSE stage_since END,
                 lost_reason = CASE WHEN ? THEN NULL ELSE lost_reason END
           WHERE id = ?`,
       ).bind(now, clean(f.name, 120) || null, clean(f.phone, 40) || null,
              f.courseId || null, f.locationId || null,
+             f.channel || null, f.src || null, clean(f.heard, 120) || null,
              stage, moved ? 1 : 0, now, moved ? 1 : 0, id).run();
       if (moved) await addEvent(env, id, "stage", `${found.stage} → ${stage}`);
     }

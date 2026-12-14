@@ -1,4 +1,5 @@
 import { noteLead, addEvent } from "./leads.js";
+import { cleanSource, channelOf } from "./channel.js";
 
 /* Questions from the Contact page.
 
@@ -109,9 +110,15 @@ export async function handleEnquiry(request, env, ctx, catalogue) {
   /* Saved; now the lead record and the emails. The visitor does not wait
      for either, and nothing about them can make their question fail. */
   const course = courseId ? courses[courseId].name : "";
+  /* Where they came from (channel.js): the page's touches and the form's
+     "How did you hear about us?". Only a label on the lead. */
+  const touches = cleanSource(body.source);
+  const heard = typeof body.heard === "string" ? body.heard.slice(0, 40) : "";
+  const from = { channel: channelOf(touches, heard), src: touches ? JSON.stringify(touches) : null, heard: heard || null };
   const telling = (async () => {
     const lead = await noteLead(env, {
       email, name, phone, courseId, source: "enquiry", stage: "new",
+      ...from,
       event: { kind: "enquiry", detail: course ? `Asked about ${course}` : "Asked a question" },
       consent: "implied_inquiry",
     });

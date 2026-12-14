@@ -1,5 +1,6 @@
 import { noteLead, addEvent } from "./leads.js";
 import { toAccounts } from "./accounts.js";
+import { cleanSource, channelOf } from "./channel.js";
 
 /* Applications for a scholarship (the Lily Mather Scholarship, from
    11 Nov 2026), from the page at /scholarship/.
@@ -202,10 +203,13 @@ export async function handleScholarship(request, env, ctx, catalogue) {
 
   /* The lead, the consent and the emails: after the answer, and nothing in
      them can make the application fail. */
+  const touches = cleanSource(b.source);
   const telling = (async () => {
     const lead = await noteLead(env, {
       email: f.email, name: f.name, phone: f.phone, courseId: f.courseId, locationId: f.locationId,
       source: "scholarship", stage: "new",
+      /* Where they came from (channel.js), for the ROI sheet. */
+      channel: channelOf(touches, f.heard), src: touches ? JSON.stringify(touches) : null, heard: f.heard || null,
       event: { kind: "scholarship", detail: `Applied for ${SCHOLARSHIP.name}` },
       consent: "implied_inquiry",
     });

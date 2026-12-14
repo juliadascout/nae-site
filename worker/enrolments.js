@@ -21,7 +21,8 @@
 
      { provider, sessionId, paymentIntent, courseId, courseName, withKit,
        currency, subtotal, tax, total, payerName, payerEmail, locationId,
-       paymentStatus, stage, items: [{label, value}], paidAt, livemode } */
+       paymentStatus, stage, items: [{label, value}], paidAt, livemode,
+       channel, src, heard } */
 const changes = (r) => (r && r.meta && r.meta.changes) ?? (r && r.changes) ?? 0;
 
 /* Returns "new" for a sale recorded now, "repeat" for one already recorded
@@ -35,8 +36,9 @@ export async function recordEnrolment(env, sale) {
         (id, created_at, source, course_id, course_name, with_kit, currency,
          subtotal, tax, total, payer_name, payer_email, location_id,
          payment_status, stage, stage_since,
-         provider, stripe_session_id, stripe_payment_intent, discount)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         provider, stripe_session_id, stripe_payment_intent, discount,
+         channel, src, heard)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       /* "checkout-multi": priced at the multi-course rate (secondcourse.js
          reads it back to give the first course's credit only once). */
@@ -48,6 +50,8 @@ export async function recordEnrolment(env, sale) {
       sale.paymentStatus || null, sale.stage || "paid", now,
       sale.provider || "stripe", sale.sessionId || null, sale.paymentIntent || null,
       sale.discount ?? null,
+      /* Where the buyer came from (channel.js), for the ROI sheet. */
+      sale.channel || null, sale.src || null, sale.heard || null,
     ).run();
     return changes(r) === 1 ? "new" : "repeat";
   } catch (e) {

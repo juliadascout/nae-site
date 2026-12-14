@@ -275,7 +275,9 @@
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ courseId: courseId, withKit: wantKit, locationId: chosenLocation(),
-                             returnPath: location.pathname })
+                             returnPath: location.pathname,
+                             /* Where they came from (src.js), for the ROI sheet. */
+                             source: window.naeSource ? window.naeSource() : null })
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {

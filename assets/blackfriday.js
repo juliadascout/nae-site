@@ -28,7 +28,8 @@
     go.addEventListener("click", function () {
       var offer = card.getAttribute("data-offer");
       var kit = card.querySelector("[data-kit]");
-      var body = { offer: offer, locationId: card.querySelector("[data-studio]").value, withKit: !!(kit && kit.checked) };
+      var body = { offer: offer, locationId: card.querySelector("[data-studio]").value, withKit: !!(kit && kit.checked),
+                  source: window.naeSource ? window.naeSource() : null };
       go.disabled = true; go.textContent = "Opening checkout…"; say("");
       track("begin_checkout", { items: [{ item_id: offer, item_name: card.querySelector("h2").textContent }] });
       fetch("/api/checkout/session", {
