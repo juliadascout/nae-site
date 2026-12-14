@@ -531,7 +531,8 @@ def shell(title, desc, path, body, canonical=None):
     nav_html = "".join(
         '<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if h == path else '', E(n))
         for n, h in NAV)
-    open_names = " &middot; ".join(E(l["name"]) for l in OPEN)
+    # Only the studios (Julia, 14 Dec 2026: "fix it"); Niagara Falls is pop-ups now.
+    open_names = " &middot; ".join(E(l["name"]) for l in OPEN if l["id"] not in UNLISTED_STUDIOS)
     return f"""<!doctype html>
 <html lang="en-CA"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -649,10 +650,12 @@ AREAS = [
  ("Elgin Mills","loc-rch","/beauty-school-near-elgin-mills/"),("Bolton","loc-rch","/beauty-school-near-bolton/"),
  ("Pickering","loc-rch","/beauty-school-near-pickering/"),("Oshawa","loc-rch","/beauty-school-near-oshawa/"),
  ("St. Catharines","loc-stc","/beauty-school-near-st-catharines/"),
- ("Niagara Falls","loc-nf","/beauty-school-near-niagara-falls/"),
+ # Niagara Falls and Fort Erie point at St. Catharines: Niagara Falls is no
+ # longer a studio (Julia, 7 and 14 Dec 2026); its pop-ups are listed on /classes/.
+ ("Niagara Falls","loc-stc","/beauty-school-near-niagara-falls/"),
  ("Niagara-on-the-Lake","loc-stc","/beauty-school-near-niagara-on-the-lake/"),
  ("Grimsby","loc-stc","/beauty-school-near-grimsby/"),("Lincoln","loc-stc","/beauty-school-near-lincoln/"),
- ("Fort Erie","loc-nf","/beauty-school-near-fort-erie/"),
+ ("Fort Erie","loc-stc","/beauty-school-near-fort-erie/"),
  ("Port Colborne","loc-stc","/beauty-school-near-port-colborne/"),
  ("Wainfleet","loc-stc","/beauty-school-near-wainfleet/"),("Cayuga","loc-stc","/beauty-school-near-cayuga/"),
  ("Hamilton","loc-stc","/beauty-school-near-hamilton/"),("Stoney Creek","loc-stc","/beauty-school-near-stoney-creek/"),
@@ -994,6 +997,12 @@ def page_course(c):
         ld_crumbs(("Courses", "/courses/"), (c["name"], None)))
     return (f"/courses/{c['slug']}/", course_title(c), desc, body)
 
+# Towns where prescheduled workshops run as pop-ups, so "not currently" would be
+# wrong. Kept general (Julia, 14 Dec 2026): no salon or address here.
+POPUP_TOWNS = {"Niagara Falls": 'Sometimes. Prescheduled workshops run in Niagara Falls from time to time: '
+                                'see <a href="/classes/">upcoming classes</a>. Otherwise, Niagara Falls students '
+                                'train at our St. Catharines studio.'}
+
 def page_area(city, locid, path):
     l = next((x for x in LOCS if x["id"] == locid), None)
     if l is None:
@@ -1022,7 +1031,7 @@ def page_area(city, locid, path):
       {E(l['name'])} is open to you.</p>{''.join(crow(c) for c in picks)}</div>
   <div class="card"><h2 style="margin-bottom:.9rem">Questions from {E(city)} students</h2><div class="faq">
     <details open><summary>Do you teach in {E(city)} itself?</summary>
-      <p>Not currently. {E(city)} students train at the {E(l['name'])} studio.</p></details>
+      <p>{POPUP_TOWNS.get(city) or f"Not currently. {E(city)} students train at the {E(l['name'])} studio."}</p></details>
     <details><summary>Are kits included?</summary>
       <p>No. Kits are optional and priced separately from the course fee.</p></details>
     <details><summary>Can I train over consecutive days?</summary>
@@ -1458,7 +1467,7 @@ def page_areas():
 
 def page_contact():
     rows = "".join(f'<div><dt>{E(l["name"])}</dt><dd style="font-size:.86rem">{E(loc_addr(l))}</dd></div>'
-                   for l in OPEN)
+                   for l in OPEN if l["id"] not in UNLISTED_STUDIOS)
     # A question goes to the Worker (worker/enquiries.js), which keeps it and
     # has every administrator emailed. Only what answering needs is asked for.
     # The empty "website" field is for robots: people never see it, and a form
@@ -1795,10 +1804,11 @@ def promo_classes():
     return "/classes/" if "page_classes" in globals() else "/courses/"
 
 def promo_lines():
-    studios = and_list(l["name"] for l in OPEN)
+    listed = [l for l in OPEN if l["id"] not in UNLISTED_STUDIOS]
+    studios = and_list(l["name"] for l in listed)
     PROMO_CLASSES = promo_classes()
     return [
-        (f"{len(OPEN)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
+        (f"{len(listed)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
         (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", PROMO_CLASSES),
         ("Every course finishes with a certificate of completion. Kits are always optional.", "See the courses", PROMO_CLASSES),
         ("Taught by instructors who work in their subject every day.", "Meet the team", "/our-team/"),

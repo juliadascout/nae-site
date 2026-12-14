@@ -57,7 +57,10 @@ const built = readFileSync(new URL('../../public/classes/index.html', import.met
 const strip = (h) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const between = built.slice(built.indexOf('<div data-live-classes>') + 23);
 const builtCards = strip(between.slice(0, between.indexOf('<div class="card bf-code">')));
-const liveCardsText = strip(W.liveCards(prices, rows, '2026-12-07'));
+/* The built page leaves out workshops already over on the day it was built, so
+   compare from that day: the earliest end date among its cards (the same set). */
+const builtDays = [...between.matchAll(/data-until="(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1]).sort();
+const liveCardsText = strip(W.liveCards(prices, rows, builtDays[0] || '2026-12-07'));
 const at = [...liveCardsText].findIndex((ch, i) => ch !== builtCards[i]);
 check('/classes/ reads the same, built or live', liveCardsText === builtCards,
   `${at}: live "${liveCardsText.slice(at - 40, at + 60)}" built "${builtCards.slice(at - 40, at + 60)}" ${liveCardsText.length}/${builtCards.length}`);
