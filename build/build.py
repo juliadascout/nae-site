@@ -699,26 +699,42 @@ for _r in REGIONS:
 REGION_OF = {c: r for r in REGIONS for c in r["areas"]}
 
 def page_region(r):
+    # Julia, 14 Dec 2026: keep it general. Hands-on locations near each region
+    # are still being secured, so a region without a studio names no studio and
+    # no address; it sells the course now, theory first, with hands-on training
+    # once local dates are set. No date is promised.
     l = next((x for x in LOCS if x["id"] == r["studio"]), None)
     if l is None or l["status"] != "open":
         raise SystemExit(f"REGIONS {r['slug']}: studio {r['studio']} is not an open studio in locations.json")
     title, first = r["title"], r["towns"][0]
     addr = loc_addr(l)
-    studio_link = f'<a href="/locations/{slugify(l["name"])}/">{E(l["name"])} studio</a>'
     if r["inside"]:
-        lede = (f"Our {E(l['name'])} studio is in {E(r['region'])}. Train there in small groups or one-to-one, "
-                f"or join a prescheduled workshop"
-                + (", including pop-ups at our instructors' own salons." if r.get("popups") else "."))
-        studio_q = (f"Is there an NAE studio in {E(r['region'])}?",
-                    f"Yes, in {E(l['name'])}{', at ' + E(addr) if addr else ''}.")
+        lede = (f"Train at our {E(l['name'])} studio in small groups or one-to-one, or join a prescheduled workshop"
+                + (", including pop-ups at our instructors' own salons" if r.get("popups") else "")
+                + ". Enrol now and start with the theory.")
+        step3 = (f"Train hands-on at the {E(l['name'])} studio or at a prescheduled workshop, on dates "
+                 f"set with your trainer.")
+        when_q = (f"Is there an NAE studio in {E(r['region'])}?",
+                  f"Yes, in {E(l['name'])}{', at ' + E(addr) if addr else ''}.")
     else:
-        lede = (f"There's no NAE studio in {E(first)} yet. Students from {E(and_list(r['towns']))} train at "
-                f"our nearest studio, in {E(l['name'])}, in small groups or one-to-one, or join a prescheduled workshop there.")
-        studio_q = (f"Is there an NAE studio in {E(first)}?",
-                    f"Not yet. Our nearest studio is in {E(l['name'])}{', at ' + E(addr) if addr else ''}.")
-    workshops = class_cards([k for k in upcoming_classes() if k["studio"] in r["classes"]],
+        lede = (f"Hands-on beauty training is coming to {E(title)}. Enrol now and start with the theory, "
+                f"then finish your hands-on training near you once local dates are set.")
+        step3 = f"Train hands-on near {E(first)}. We'll arrange your sessions once local dates are set."
+        when_q = (f"When does hands-on training start near {E(first)}?",
+                  f"We're securing locations near {E(title)} now. Enrol today and start with the theory; "
+                  f"we'll arrange your hands-on sessions once local dates are set.")
+    workshops = ""
+    if r["inside"]:
+        cards = class_cards([k for k in upcoming_classes() if k["studio"] in r["classes"]],
                             empty=f"No workshops are booked near {title} right now. New dates are added here as they are set.")
-    popup_href = f"/contact/?popup={quote(title)}#ask"
+        workshops = f"""
+  <div class="card" id="bf"><h2 style="margin-bottom:.35rem">Upcoming workshops</h2>
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">Prescheduled workshops in
+      {E(r['region'])}. Pick one, pay online, and your spot is booked.</p>
+    <p class="co-msg" data-msg hidden></p>
+    <div data-live-classes data-studios="{E(','.join(r['classes']))}" data-near="{E(title)}">{cards}</div>
+    <p style="margin:1rem 0 0"><a href="/classes/">See every workshop</a></p></div>"""
+    notify_href = f"/contact/?popup={quote(title)}#ask"
     pages = [_AREA_BY_CITY[c] for c in r["areas"]]
     named = [t for t in r["towns"] if t not in r["areas"]]
     towns = ('<div class="acols">' + "".join(f'<a href="{p}">{E(c)}</a>' for c, _, p in pages)
@@ -729,38 +745,33 @@ def page_region(r):
 <div class="two"><div class="stack">
   <div class="card"><p class="eyebrow">Areas served &middot; {E(r['region'])}</p>
     <h1 style="margin-bottom:.8rem">Beauty courses near {E(title)}</h1>
-    <p class="lede">{lede}</p></div>
-  <div class="card" id="bf"><h2 style="margin-bottom:.35rem">Upcoming workshops for {E(title)} students</h2>
-    <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">Prescheduled workshops at the
-      {studio_link}{" and pop-ups in " + E(r["region"]) if r.get("popups") else ""}. Pick one, pay online, and your spot is booked.</p>
-    <p class="co-msg" data-msg hidden></p>
-    <div data-live-classes data-studios="{E(','.join(r['classes']))}" data-near="{E(title)}">{workshops}</div>
-    <p style="margin:1rem 0 0"><a href="/classes/">See every workshop</a></p></div>
-  <div class="card"><h2 style="margin-bottom:.5rem">Pop-ups are coming to more areas</h2>
-    <p style="color:var(--ink-2)">NAE instructors run workshops from their own salons, so we can teach
-      closer to you. Tell us you'd like one near {E(title)}: each request helps us decide where the next pop-up goes.</p>
-    <a class="btn btn-p" href="{popup_href}">Request a pop-up near {E(first)}</a></div>
-  <div class="card"><h2 style="margin-bottom:.35rem">Courses at the {E(l['name'])} studio</h2>
-    <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">A few of the courses taught there.
+    <p class="lede">{lede}</p>
+    <a class="btn btn-p" href="/courses/">Browse courses</a></div>
+  <div class="card"><h2 style="margin-bottom:.8rem">How it works</h2><ol class="bul">
+    <li>Choose your course and enrol.</li>
+    <li>Start with the theory straight away.</li>
+    <li>{step3}</li></ol></div>{workshops}
+  <div class="card"><h2 style="margin-bottom:.35rem">Courses you can start now</h2>
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">A few of our courses.
       <a href="/courses/">See all courses</a>.</p>{''.join(crow(c) for c in picks)}</div>
+  <div class="card"><h2 style="margin-bottom:.5rem">Hands-on training near {E(first)}</h2>
+    <p style="color:var(--ink-2)">We're adding hands-on locations near {E(title)}. Tell us which course
+      you're interested in and we'll keep you posted.</p>
+    <a class="btn btn-o" href="{notify_href}">Keep me posted</a></div>
   <div class="card"><h2 style="margin-bottom:1rem">Towns in this area</h2>{towns}</div>
   <div class="card"><h2 style="margin-bottom:.9rem">Questions from {E(title)} students</h2><div class="faq">
-    <details open><summary>{studio_q[0]}</summary><p>{studio_q[1]}</p></details>
-    <details><summary>What is a pop-up workshop?</summary>
-      <p>A prescheduled workshop taught by an NAE instructor at their own salon. The salon is named on the
-        workshop, and the details come with your booking.</p></details>
-    <details><summary>Can I train on dates that suit me?</summary>
-      <p>Yes. Every course can also be booked on dates that suit you: enrol, then ask for the dates you'd
-        like from My courses.</p></details>
+    <details open><summary>{when_q[0]}</summary><p>{when_q[1]}</p></details>
+    <details><summary>Can I start before hands-on dates are set?</summary>
+      <p>Yes. Every course starts with the theory, so you can begin as soon as you enrol.</p></details>
     <details><summary>Are kits included?</summary>
       <p>No. Kits are optional and priced separately from the course fee.</p></details>
   </div></div>
-</div>{booking_rail(location=l)}</div></div>
-<script src="/blackfriday.js" defer></script>"""
-    desc = (f"Beauty courses for {title} students: prescheduled workshops, pop-ups and our "
-            f"{l['name']} studio. Kits optional, certificate of completion issued.")
+</div>{booking_rail()}</div></div>
+{'<script src="/blackfriday.js" defer></script>' if r["inside"] else ""}"""
+    desc = (f"Beauty courses for {title} students. Enrol now, start with the theory, and train "
+            f"hands-on near you. Kits optional.")
     if len(desc) > 160:
-        desc = (f"Beauty courses near {title}: workshops, pop-ups and our {l['name']} studio.")
+        desc = f"Beauty courses near {title}. Enrol now and start with the theory."
     return (region_path(r), f"Beauty Courses Near {title} | {SITE['short']}", desc, body)
 
 BLURB = {"lash":"Isolation, placement, retention and aftercare, practised on a live model with your trainer beside you.",

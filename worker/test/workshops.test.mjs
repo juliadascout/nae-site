@@ -166,8 +166,10 @@ check('...with only the workshops at its studios', near.includes('Richmond Hill'
 check('...and its own words when none are booked',
   W.liveCards(prices, [], '2026-12-07', 'No workshops are booked near Mississauga & Brampton right now.').includes('near Mississauga &amp; Brampton'));
 const peel = readFileSync(new URL('../../public/areas-served/peel/index.html', import.meta.url), 'utf8');
-check('...the built Peel page asks for Richmond Hill only', /data-live-classes data-studios="loc-rch"/.test(peel));
-check('...and claims no studio in Mississauga', /no NAE studio in Mississauga yet/.test(peel) && !/our Mississauga studio/i.test(peel));
+const niagara = readFileSync(new URL('../../public/areas-served/niagara/index.html', import.meta.url), 'utf8');
+check('...the built Niagara page asks for its own studios only', /data-live-classes data-studios="loc-stc,loc-nf"/.test(niagara));
+check('...and names no studio or address for Mississauga (Julia, 14 Dec: keep it general)',
+  /start with the theory/.test(peel) && !/Mississauga studio/i.test(peel) && !/Reid St/.test(peel));
 
 console.log(`\n  ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

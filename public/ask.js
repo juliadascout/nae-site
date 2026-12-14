@@ -29,14 +29,14 @@
     if (wanted && select && select.querySelector('option[value="' + wanted + '"]')) select.value = wanted;
   } catch (e) { /* no course chosen; nothing lost */ }
 
-  /* From a regional page, "Request a pop-up near ..." carries the area
+  /* From a regional page, "Keep me posted" carries the area
      (build.py page_region). The question starts already written, and the
-     request is counted as a pop-up request. */
+     request is counted as a regional interest request. */
   var popup = "";
   try {
     popup = (new URL(location.href).searchParams.get("popup") || "").replace(/[^A-Za-z .,&'-]/g, "").slice(0, 80).trim();
     var box = $("ask-message");
-    if (popup && box && !box.value) box.value = "I'd like a pop-up workshop near " + popup + ". The courses I'm interested in: ";
+    if (popup && box && !box.value) box.value = "I'd like hands-on training near " + popup + ". The courses I'm interested in: ";
   } catch (e) { /* no area given; nothing lost */ }
 
   function say(text, kind) {
