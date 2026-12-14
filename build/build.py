@@ -113,6 +113,13 @@ if SITE["legacy"] == SITE["domain"]:
 SITE["url"] = SITE["domain"] + BASE
 LEGACY = SITE["legacy"]
 
+# The phone number as a tap-to-call link. Most visitors are on a phone, and
+# assets/events.js counts a tap on any tel: link as phone_click - a number left as
+# plain text can be neither tapped nor counted (audit, 14 Dec 2026: 1 phone_click
+# in 4,483 sessions while the number sat as text in the bar on every page).
+_TEL_DIGITS = re.sub(r"\D", "", SITE["phone"])
+TEL = f'<a href="tel:+1{_TEL_DIGITS}">{html.escape(SITE["phone"])}</a>'
+
 # Root-relative addresses in a finished page: any attribute value starting with a
 # single "/", every entry of a srcset, and url(/...) in inline styles.
 _ROOT_ATTR = re.compile(r'(\s(?!srcset=)[\w:.-]+=)(["\'])/(?!/)')
@@ -531,7 +538,8 @@ def shell(title, desc, path, body, canonical=None):
     nav_html = "".join(
         '<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if h == path else '', E(n))
         for n, h in NAV)
-    open_names = " &middot; ".join(E(l["name"]) for l in OPEN)
+    # Only the studios (Julia, 14 Dec 2026: "fix it"); Niagara Falls is pop-ups now.
+    open_names = " &middot; ".join(E(l["name"]) for l in OPEN if l["id"] not in UNLISTED_STUDIOS)
     return f"""<!doctype html>
 <html lang="en-CA"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -668,14 +676,140 @@ AREAS = [
  ("Elgin Mills","loc-rch","/beauty-school-near-elgin-mills/"),("Bolton","loc-rch","/beauty-school-near-bolton/"),
  ("Pickering","loc-rch","/beauty-school-near-pickering/"),("Oshawa","loc-rch","/beauty-school-near-oshawa/"),
  ("St. Catharines","loc-stc","/beauty-school-near-st-catharines/"),
- ("Niagara Falls","loc-nf","/beauty-school-near-niagara-falls/"),
+ # Niagara Falls and Fort Erie point at St. Catharines: Niagara Falls is no
+ # longer a studio (Julia, 7 and 14 Dec 2026); its pop-ups are listed on /classes/.
+ ("Niagara Falls","loc-stc","/beauty-school-near-niagara-falls/"),
  ("Niagara-on-the-Lake","loc-stc","/beauty-school-near-niagara-on-the-lake/"),
  ("Grimsby","loc-stc","/beauty-school-near-grimsby/"),("Lincoln","loc-stc","/beauty-school-near-lincoln/"),
- ("Fort Erie","loc-nf","/beauty-school-near-fort-erie/"),
+ ("Fort Erie","loc-stc","/beauty-school-near-fort-erie/"),
  ("Port Colborne","loc-stc","/beauty-school-near-port-colborne/"),
  ("Wainfleet","loc-stc","/beauty-school-near-wainfleet/"),("Cayuga","loc-stc","/beauty-school-near-cayuga/"),
  ("Hamilton","loc-stc","/beauty-school-near-hamilton/"),("Stoney Creek","loc-stc","/beauty-school-near-stoney-creek/"),
 ]
+# Regional pages (Julia, 14 Dec 2026): one page per region, named after the towns
+# people search for, at /areas-served/<slug>/. Only St. Catharines and Richmond
+# Hill are studios; everywhere else is served by the nearest studio and by
+# pop-ups at instructors' own salons. A page never claims a studio in a town
+# that has none. No city redirects to a region: the town pages in AREAS stay
+# and link up to their region. A town earns its own page once it has something
+# of its own, such as a pop-up there.
+#   towns   - named in the title and on the page, in the order people search them
+#   areas   - the AREAS town pages that sit under this region
+#   studio  - the studio students from here train at
+#   classes - studios whose prescheduled workshops (and pop-ups) are listed here
+#   inside  - True when that studio is in the region itself
+#   popups  - True when pop-ups run in the region today (named on the page)
+REGIONS = [
+ {"slug": "peel", "region": "Peel Region", "towns": ["Mississauga", "Brampton", "Caledon"],
+  "title": "Mississauga & Brampton", "areas": ["Bolton"], "studio": "loc-rch", "classes": ["loc-rch"],
+  "inside": False},
+ {"slug": "york", "region": "York Region", "towns": ["Vaughan", "Markham", "Richmond Hill", "Newmarket", "Aurora"],
+  "title": "Vaughan, Markham & Richmond Hill",
+  "areas": ["Vaughan", "Markham", "Newmarket", "Aurora", "King City", "Elgin Mills"],
+  "studio": "loc-rch", "classes": ["loc-rch"], "inside": True},
+ {"slug": "toronto", "region": "Toronto", "towns": ["Toronto"], "title": "Toronto",
+  "areas": ["Toronto"], "studio": "loc-rch", "classes": ["loc-rch"], "inside": False},
+ {"slug": "hamilton", "region": "Hamilton", "towns": ["Hamilton", "Stoney Creek"], "title": "Hamilton",
+  "areas": ["Hamilton", "Stoney Creek"], "studio": "loc-stc", "classes": ["loc-stc"], "inside": False},
+ {"slug": "niagara", "region": "Niagara Region",
+  "towns": ["St. Catharines", "Niagara Falls", "Welland", "Thorold", "Fort Erie", "Niagara-on-the-Lake",
+            "Grimsby", "Lincoln", "Port Colborne", "Pelham"],
+  "title": "St. Catharines, Niagara Falls & Welland",
+  "areas": ["St. Catharines", "Niagara Falls", "Niagara-on-the-Lake", "Grimsby", "Lincoln", "Fort Erie",
+            "Port Colborne", "Wainfleet", "Cayuga"],
+  "studio": "loc-stc", "classes": ["loc-stc", "loc-nf"], "inside": True, "popups": True},
+]
+def region_path(r): return f"/areas-served/{r['slug']}/"
+_AREA_BY_CITY = {c: (c, l, p) for c, l, p in AREAS}
+for _r in REGIONS:
+    for _c in _r["areas"]:
+        if _c not in _AREA_BY_CITY:
+            raise SystemExit(f"REGIONS {_r['slug']}: {_c} is not a town page in AREAS")
+REGION_OF = {c: r for r in REGIONS for c in r["areas"]}
+
+def page_region(r):
+    # Julia, 14 Dec 2026: keep it general. Hands-on locations near each region
+    # are still being secured, so a region without a studio names no studio and
+    # no address; it sells the course now, theory first, with hands-on training
+    # once local dates are set. No date is promised.
+    l = next((x for x in LOCS if x["id"] == r["studio"]), None)
+    if l is None or l["status"] != "open":
+        raise SystemExit(f"REGIONS {r['slug']}: studio {r['studio']} is not an open studio in locations.json")
+    title, first = r["title"], r["towns"][0]
+    addr = loc_addr(l)
+    if r["inside"]:
+        lede = (f"Train at our {E(l['name'])} studio in small groups or one-to-one, or join a prescheduled workshop"
+                + (", including pop-ups at our instructors' own salons" if r.get("popups") else "")
+                + ". Enrol now and start with the theory.")
+        step3 = (f"Train hands-on at the {E(l['name'])} studio or at a prescheduled workshop, on dates "
+                 f"set with your trainer.")
+        when_q = (f"Is there an NAE studio in {E(r['region'])}?",
+                  f"Yes, in {E(l['name'])}{', at ' + E(addr) if addr else ''}.")
+    else:
+        lede = (f"Hands-on beauty training is coming to {E(title)}. Enrol now and start with the theory, "
+                f"then finish your hands-on training near you once local dates are set.")
+        step3 = f"Train hands-on near {E(first)}. We'll arrange your sessions once local dates are set."
+        when_q = (f"When does hands-on training start near {E(first)}?",
+                  f"We're securing locations near {E(title)} now. Enrol today and start with the theory; "
+                  f"we'll arrange your hands-on sessions once local dates are set.")
+    workshops = ""
+    if r["inside"]:
+        cards = class_cards([k for k in upcoming_classes() if k["studio"] in r["classes"]],
+                            empty=f"No workshops are booked near {title} right now. New dates are added here as they are set.")
+        workshops = f"""
+  <div class="card" id="bf"><h2 style="margin-bottom:.35rem">Upcoming workshops</h2>
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">Prescheduled workshops in
+      {E(r['region'])}. Pick one, pay online, and your spot is booked.</p>
+    <p class="co-msg" data-msg hidden></p>
+    <div data-live-classes data-studios="{E(','.join(r['classes']))}" data-near="{E(title)}">{cards}</div>
+    <p style="margin:1rem 0 0"><a href="/classes/">See every workshop</a></p></div>"""
+    notify_href = f"/contact/?popup={quote(title)}#ask"
+    host_href = f"/contact/?host={quote(title)}#ask"
+    pages = [_AREA_BY_CITY[c] for c in r["areas"]]
+    named = [t for t in r["towns"] if t not in r["areas"]]
+    towns = ('<div class="acols">' + "".join(f'<a href="{p}">{E(c)}</a>' for c, _, p in pages)
+             + "".join(f'<span>{E(t)}</span>' for t in named) + '</div>')
+    picks = loc_courses(l)[:6]
+    body = f"""<div class="wrap pad">
+<p class="bcrumb"><a href="/areas-served/">Areas served</a><span>/</span><span>{E(title)}</span></p>
+<div class="two"><div class="stack">
+  <div class="card"><p class="eyebrow">Areas served &middot; {E(r['region'])}</p>
+    <h1 style="margin-bottom:.8rem">Beauty courses near {E(title)}</h1>
+    <p class="lede">{lede}</p>
+    <a class="btn btn-p" href="/courses/">Browse courses</a></div>
+  <div class="card"><h2 style="margin-bottom:.8rem">How it works</h2><ol class="bul">
+    <li>Choose your course and enrol.</li>
+    <li>Start with the theory straight away.</li>
+    <li>{step3}</li></ol></div>{workshops}
+  <div class="card"><h2 style="margin-bottom:.35rem">Courses you can start now</h2>
+    <p style="color:var(--muted);font-size:.9rem;margin-bottom:1rem">A few of our courses.
+      <a href="/courses/">See all courses</a>.</p>{''.join(crow(c) for c in picks)}</div>
+  <div class="card"><h2 style="margin-bottom:.5rem">Pop-ups near {E(first)}</h2>
+    <p style="color:var(--ink-2)">We're adding hands-on locations near {E(title)}, hosted at local salons.</p>
+    <div class="two-acts" style="display:flex;flex-wrap:wrap;gap:.8rem;margin-top:.9rem">
+      <div style="flex:1 1 15rem"><p style="margin:0 0 .5rem"><strong>Want a pop-up near you?</strong>
+        Tell us which course you're interested in and we'll keep you posted.</p>
+        <a class="btn btn-p" href="{notify_href}">Request a pop-up</a></div>
+      <div style="flex:1 1 15rem"><p style="margin:0 0 .5rem"><strong>Have a salon, or know someone who does?</strong>
+        Suggest yourself or someone you know as a pop-up host.</p>
+        <a class="btn btn-o" href="{host_href}">Suggest a host</a></div>
+    </div></div>
+  <div class="card"><h2 style="margin-bottom:1rem">Towns in this area</h2>{towns}</div>
+  <div class="card"><h2 style="margin-bottom:.9rem">Questions from {E(title)} students</h2><div class="faq">
+    <details open><summary>{when_q[0]}</summary><p>{when_q[1]}</p></details>
+    <details><summary>Can I start before hands-on dates are set?</summary>
+      <p>Yes. Every course starts with the theory, so you can begin as soon as you enrol.</p></details>
+    <details><summary>Are kits included?</summary>
+      <p>No. Kits are optional and priced separately from the course fee.</p></details>
+  </div></div>
+</div>{booking_rail()}</div></div>
+{'<script src="/blackfriday.js" defer></script>' if r["inside"] else ""}"""
+    desc = (f"Beauty courses for {title} students. Enrol now, start with the theory, and train "
+            f"hands-on near you. Kits optional.")
+    if len(desc) > 160:
+        desc = f"Beauty courses near {title}. Enrol now and start with the theory."
+    return (region_path(r), f"Beauty Courses Near {title} | {SITE['short']}", desc, body)
+
 BLURB = {"lash":"Isolation, placement, retention and aftercare, practised on a live model with your trainer beside you.",
  "brow":"Mapping, product handling and finishing, worked up to a result you can repeat on a paying client.",
  "hair":"Attachment, blending and safe removal, practised on a mannequin head before any live work.",
@@ -889,6 +1023,12 @@ def page_course(c):
         ld_crumbs(("Courses", "/courses/"), (c["name"], None)))
     return (f"/courses/{c['slug']}/", course_title(c), desc, body)
 
+# Towns where prescheduled workshops run as pop-ups, so "not currently" would be
+# wrong. Kept general (Julia, 14 Dec 2026): no salon or address here.
+POPUP_TOWNS = {"Niagara Falls": 'Sometimes. Prescheduled workshops run in Niagara Falls from time to time: '
+                                'see <a href="/classes/">upcoming classes</a>. Otherwise, Niagara Falls students '
+                                'train at our St. Catharines studio.'}
+
 def page_area(city, locid, path):
     l = next((x for x in LOCS if x["id"] == locid), None)
     if l is None:
@@ -898,8 +1038,11 @@ def page_area(city, locid, path):
         raise SystemExit(f"{path} (near {city}) is served from studio {locid}, which is no longer "
                          f"in locations.json.\nPoint it at another studio in AREAS in build/build.py.")
     picks = [c for c in loc_courses(l)][:6]
+    # Up to its region's page (REGIONS), where there is one.
+    r = REGION_OF.get(city)
+    hub = f'<a href="{region_path(r)}">{E(r["title"])}</a><span>/</span>' if r else ""
     body = f"""<div class="wrap pad">
-<p class="bcrumb"><a href="/areas-served/">Areas served</a><span>/</span><span>{E(city)}</span></p>
+<p class="bcrumb"><a href="/areas-served/">Areas served</a><span>/</span>{hub}<span>{E(city)}</span></p>
 <div class="two"><div class="stack">
   <div class="card"><p class="eyebrow">Areas served &middot; {E(l['region'])}</p>
     <h1 style="margin-bottom:.8rem">Beauty school near {E(city)}</h1>
@@ -914,7 +1057,7 @@ def page_area(city, locid, path):
       {E(l['name'])} is open to you.</p>{''.join(crow(c) for c in picks)}</div>
   <div class="card"><h2 style="margin-bottom:.9rem">Questions from {E(city)} students</h2><div class="faq">
     <details open><summary>Do you teach in {E(city)} itself?</summary>
-      <p>Not currently. {E(city)} students train at the {E(l['name'])} studio.</p></details>
+      <p>{POPUP_TOWNS.get(city) or f"Not currently. {E(city)} students train at the {E(l['name'])} studio."}</p></details>
     <details><summary>Are kits included?</summary>
       <p>No. Kits are optional and priced separately from the course fee.</p></details>
     <details><summary>Can I train over consecutive days?</summary>
@@ -1300,7 +1443,7 @@ def page_location(l):
     <hr class="r"><dl class="specs q">
       <div><dt>{'Postal code' if l.get('showAddress')=='postal' else 'Address'}</dt>
         <dd style="font-size:.92rem">{E(addr)}</dd></div>
-      <div><dt>Phone</dt><dd>{E(SITE['phone'])}</dd></div>
+      <div><dt>Phone</dt><dd>{TEL}</dd></div>
       <div><dt>Courses here</dt><dd>{len(cs)} of {len(COURSES)}</dd></div>
       <div><dt>Enrolling</dt><dd>Yes<small>current intake</small></dd></div></dl></div>
   {tour_html}<div class="card"><h2 style="margin-bottom:.35rem">Courses taught here</h2>
@@ -1328,22 +1471,29 @@ def page_location(l):
     return (f"/locations/{slugify(l['name'])}/", f"{l['name']} Beauty School | {SITE['short']}", desc, body)
 
 def page_areas():
+    # The regions first (REGIONS), each with its town pages under it; any town
+    # page that is in no region is listed after them.
     out = []
-    for l in LOCS:
-        a = [x for x in AREAS if x[1] == l["id"]]
-        if not a: continue
-        out.append(f'<h2 style="margin:1.6rem 0 .8rem">{E(l["name"])}</h2><div class="acols">'
+    for r in REGIONS:
+        a = [_AREA_BY_CITY[c] for c in r["areas"]]
+        out.append(f'<h2 style="margin:1.6rem 0 .5rem"><a href="{region_path(r)}">{E(r["title"])}</a></h2>'
+                   f'<p style="color:var(--muted);margin:0 0 .8rem">{E(r["region"])} &middot; '
+                   f'<a href="{region_path(r)}">Workshops, pop-ups and the nearest studio</a></p><div class="acols">'
                    + "".join(f'<a href="{p}">{E(c)}</a>' for c,_,p in a) + '</div>')
+    rest = [x for x in AREAS if x[0] not in REGION_OF]
+    if rest:
+        out.append('<h2 style="margin:1.6rem 0 .8rem">Other towns</h2><div class="acols">'
+                   + "".join(f'<a href="{p}">{E(c)}</a>' for c,_,p in rest) + '</div>')
     return ("/areas-served/", f"Areas Served | {SITE['short']}",
             f"{len(AREAS)} areas across Niagara Region, Hamilton and the GTA.",
             f'<div class="wrap pad"><p class="eyebrow">Areas served</p>'
             f'<h1 style="margin-bottom:.7rem">Where students travel from</h1>'
-            f'<p class="lede" style="margin-bottom:1.4rem">Pick your town to see the beauty school closest to you.</p>'
+            f'<p class="lede" style="margin-bottom:1.4rem">Pick your area to see upcoming workshops, pop-ups and the studio closest to you.</p>'
             + "".join(out) + '</div>')
 
 def page_contact():
     rows = "".join(f'<div><dt>{E(l["name"])}</dt><dd style="font-size:.86rem">{E(loc_addr(l))}</dd></div>'
-                   for l in OPEN)
+                   for l in OPEN if l["id"] not in UNLISTED_STUDIOS)
     # A question goes to the Worker (worker/enquiries.js), which keeps it and
     # has every administrator emailed. Only what answering needs is asked for.
     # The empty "website" field is for robots: people never see it, and a form
@@ -1355,7 +1505,7 @@ def page_contact():
       f"""<div class="wrap pad"><div class="two"><div class="stack"><div class="card">
       <p class="eyebrow">Get in touch</p><h1 style="margin-bottom:.8rem">Contact</h1>
       <p class="lede">Ask about any course, or arrange a call.</p><hr class="r">
-      <dl class="specs q"><div><dt>Phone</dt><dd>{E(SITE['phone'])}</dd></div>
+      <dl class="specs q"><div><dt>Phone</dt><dd>{TEL}</dd></div>
       <div><dt>Email</dt><dd style="font-size:.84rem">{E(SITE['email'])}</dd></div>{rows}</dl>
       </div>
       <div class="card" id="ask">
@@ -1454,7 +1604,7 @@ def page_scholarship():
           <div><dt>Apply by</dt><dd>November 30, 2026</dd></div>
           <div class="sch-wide"><dt>How to apply</dt><dd>Please fill out the application below by November 30</dd></div></dl>
         <p class="fine" style="margin-top:.8rem">It takes about 15 minutes. Your answers are saved on this device as you type,
-          so you can come back to finish. Questions? <a href="/contact/">Contact us</a> or call {E(SITE['phone'])}.</p>
+          so you can come back to finish. Questions? <a href="/contact/">Contact us</a> or call {TEL}.</p>
       </div>
 
       <div class="card" id="apply">
@@ -1512,7 +1662,7 @@ def page_scholarship():
           <label class="hp" aria-hidden="true">Leave this empty <input id="sch-website" type="text" tabindex="-1" autocomplete="off"></label>
           <button class="btn btn-p sch-go" type="submit">Submit my application</button>
         </form>
-        <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} or call {E(SITE['phone'])} instead.</p></noscript>
+        <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} or call {TEL} instead.</p></noscript>
         <p class="fine">We use your application to consider you for the scholarship and to contact you about it, and keep it with
           NAE's records. More in our <a href="/privacy/">privacy policy</a>.</p>
       </div>
@@ -1702,14 +1852,15 @@ def promo_classes():
     return "/classes/" if "page_classes" in globals() else "/courses/"
 
 def promo_lines():
-    studios = and_list(l["name"] for l in OPEN)
+    listed = [l for l in OPEN if l["id"] not in UNLISTED_STUDIOS]
+    studios = and_list(l["name"] for l in listed)
     PROMO_CLASSES = promo_classes()
     return [
-        (f"{len(OPEN)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
+        (f"{len(listed)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
         (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", PROMO_CLASSES),
         ("Every course finishes with a certificate of completion. Kits are always optional.", "See the courses", PROMO_CLASSES),
         ("Taught by instructors who work in their subject every day.", "Meet the team", "/our-team/"),
-        (f"Not sure which course fits? Talk to us: {SITE['phone']}.", "Book a call", SITE["booking"]),
+        (f"Not sure which course fits? Talk to us: {TEL}.", "Book a call", SITE["booking"]),
     ]
 
 def promo_banner(path):
@@ -1775,7 +1926,7 @@ def page_black_friday():
         <a class="btn" href="/courses/">Browse Courses</a>
       </div>
       <p class="fine">Prices are per person, plus HST. Kits are optional and priced separately. A certificate of completion is issued when you finish.
-        Questions? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p>
+        Questions? Call {TEL} or email {E(SITE['email'])}.</p>
       </div>
       <script src="/blackfriday.js" defer></script>""")
 
@@ -1814,10 +1965,13 @@ def _class_when(k):
         day = d.strftime("%B ") + str(d.day) + " to " + (str(e.day) if e.month == d.month else e.strftime("%B ") + str(e.day))
     return day, f"{clock(k['start'])} to {clock(k['end'])}"
 
-def page_classes():
+def class_cards(classes, empty="No dated classes are open right now. New dates are added here as they are set."):
+    """The workshop cards, as /classes/ shows them. Also on the regional pages,
+       filtered to the studios near the region (worker/workshops.js liveCards
+       swaps in the live list the same way)."""
     offers = {o["id"]: o for o in class_offers()}
     cards = []
-    for k in upcoming_classes():
+    for k in classes:
         c = _BY_ID[k["courseId"]]
         day, time = _class_when(k)
         studio = _LOC_BY_ID[k["studio"]]["name"]
@@ -1842,11 +1996,14 @@ def page_classes():
         <p class="bf-time">{E(time)}{" each day" if k.get("endDate") else ""} &middot; {E(studio)}</p>
         {buy}
       </article>""")
+    return (f'<div class="bf-grid">{"".join(cards)}</div>' if cards else
+            f'<div class="card"><p>{E(empty)}</p></div>')
+
+def page_classes():
     # data-live-classes: the Worker swaps this for the live list (staff edit
     # the workshops in the apps; worker/workshops.js). What is built here is
     # the fallback, served as it is if the database cannot be read.
-    listing = '<div data-live-classes>' + (f'<div class="bf-grid">{"".join(cards)}</div>' if cards else
-               '<div class="card"><p>No dated classes are open right now. New dates are added here as they are set.</p></div>') + '</div>'
+    listing = f'<div data-live-classes>{class_cards(upcoming_classes())}</div>'
     return ("/classes/", f"Upcoming Classes | {SITE['short']}",
       "Prescheduled workshops at NAE's studios: dates, times, studios and workshop prices, with online booking.",
       f"""<div class="wrap pad" id="bf">
@@ -1862,7 +2019,7 @@ def page_classes():
         <a class="btn" href="/courses/">Browse Courses</a>
       </div>
       <p class="fine">Prices are per person, plus HST. Kits are optional and priced separately.
-        Questions? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p>
+        Questions? Call {TEL} or email {E(SITE['email'])}.</p>
       </div>
       <script>(function(){{var t=new Date().toISOString().slice(0,10);
       document.querySelectorAll('[data-until]').forEach(function(c){{if(c.getAttribute('data-until')<t)c.remove();}});}})();</script>
@@ -1912,7 +2069,7 @@ def page_book():
       <p class="lede" data-plan></p>
       <p class="co-msg" data-msg hidden></p>
       <div data-mine hidden><h2 class="sch-h">Your sessions</h2><ul class="dash-list" data-mine-list></ul>
-        <p class="fine">Need to change a session? Call {E(SITE['phone'])} or email {E(SITE['email'])}.</p></div>
+        <p class="fine">Need to change a session? Call {TEL} or email {E(SITE['email'])}.</p></div>
       <div data-pick hidden>
         <div data-classes hidden><h2 class="sch-h">Upcoming classes</h2>
           <p class="fine" style="margin:0 0 .6rem">Join a dated class for this course. Your spot is confirmed by email once your instructor is set.</p>
@@ -2183,7 +2340,7 @@ def page_account():
           <button class="btn btn-p" type="submit">Sign in</button>
         </form>
         <p class="fine" data-forgot-link hidden><a href="#forgot" data-show="forgot">Forgotten your password?</a></p>
-        <p class="fine" data-forgot-call>Forgotten your password? Call {E(SITE['phone'])} or email {E(SITE['email'])}
+        <p class="fine" data-forgot-call>Forgotten your password? Call {TEL} or email {E(SITE['email'])}
           and we will set you a new one.</p>
         <hr class="r">
         <h2 style="margin-bottom:.4rem">New here?</h2>
@@ -2314,7 +2471,7 @@ def page_account():
             <p><a class="btn btn-p" href="/courses/">Browse courses</a>
               <a class="btn btn-g" href="{SITE["booking"]}" rel="noopener">Book a call</a></p>
           </div>
-          <p class="fine">Questions about a course you have paid for? Call {E(SITE['phone'])} or email
+          <p class="fine">Questions about a course you have paid for? Call {TEL} or email
             {E(SITE['email'])}.</p>
         </section>
 
@@ -2347,7 +2504,7 @@ def page_account():
             {fld("Phone", "me-phone", "tel", "tel", ' maxlength="40"')}
             <button class="btn btn-p" type="submit">Save</button>
           </form>
-          <p class="fine">To change your email address or close your account, call {E(SITE['phone'])} or
+          <p class="fine">To change your email address or close your account, call {TEL} or
             email {E(SITE['email'])}.</p>
         </section>
 
@@ -2401,7 +2558,7 @@ def page_account():
           <li>We keep your name, your email, your phone number if you give it, and your password in a
             form that cannot be read back by anyone, including us.</li>
           <li>Making an account does not sign you up for marketing email.</li>
-          <li>To change your email address or close your account, call {E(SITE['phone'])} or
+          <li>To change your email address or close your account, call {TEL} or
             email {E(SITE['email'])}.</li>
         </ul>
         <p class="fine">More in our <a href="/privacy/">privacy policy</a>.</p>
@@ -2502,6 +2659,7 @@ PAGES += [page_location(l) for l in LOCS]
 PAGES += [page_course(c) for c in COURSES]
 PAGES += [page_subject(k) for k, _ in SUBJECTS if any(c["subject"] == k for c in COURSES)]
 PAGES += [page_area(*a) for a in AREAS]
+PAGES += [page_region(r) for r in REGIONS]
 
 
 # ---------------------------------------------------------------- migrated editorial
@@ -2535,6 +2693,25 @@ def stable_anchors(h):
         h, count=1, flags=re.I)
 
 
+_NAE_TEL = re.compile(r"\(?\b289\)?[-. \u00a0]?968[-. \u00a0]?2028\b")
+def link_phone(h):
+    """NAE's number in the WordPress posts is plain text ("naeinc.ca | ... |
+       289-968-2028", "Call now at 2899682028!"), so on a phone it can be
+       neither tapped nor counted as a phone_click (see TEL). Only text between
+       tags is touched, never inside a tag, an existing link, a script or a style,
+       and only NAE's own number: other numbers in old posts belong to other people."""
+    out, skip = [], 0
+    for part in re.split(r"(<[^>]*>)", h):
+        if part.startswith("<"):
+            m = re.match(r"<(/?)(a|script|style|textarea|title)\b", part, re.I)
+            if m: skip = max(0, skip + (-1 if m.group(1) else 1))
+            out.append(part)
+        elif skip:
+            out.append(part)
+        else:
+            out.append(_NAE_TEL.sub(lambda m: f'<a href="tel:+1{_TEL_DIGITS}">{m.group(0)}</a>', part))
+    return "".join(out)
+
 def tidy_body(h):
     """Three defects that came across with the WordPress content.
 
@@ -2563,6 +2740,7 @@ def tidy_body(h):
        pixel, so a re-export of the corpus cannot bring one back."""
     h = re.sub(r'<form\b[^>]*paypal\.com[^>]*>.*?</form>', '', h, flags=re.S | re.I)
     h = re.sub(r'<img\b[^>]*paypalobjects\.com[^>]*>', '', h, flags=re.I)
+    h = link_phone(h)
 
     """Remap in document order, not by sorted level.
 

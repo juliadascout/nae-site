@@ -11,7 +11,7 @@ import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook,
 import { BF_PATH, saleOpen } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
 import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
-import { loadLive, classesPage } from "./workshops.js";
+import { loadLive, classesPage, isRegionPage } from "./workshops.js";
 import { holidayDeal, dealTag } from "./holiday.js";
 
 /* The site is static. This Worker serves it, and adds the endpoints a
@@ -252,8 +252,8 @@ export default {
       return Response.redirect(url.origin + base + "/courses/", 302);
     }
 
-    /* /classes/ with the live workshops (workshops.js). */
-    if (path === "/classes/" || path === "/classes" || path === "/classes/index.html") {
+    /* /classes/ and the regional pages with the live workshops (workshops.js). */
+    if (path === "/classes/" || path === "/classes" || path === "/classes/index.html" || isRegionPage(path)) {
       try { return await classesPage(request, env, prices, classes); }
       catch (e) { console.error("classes page:", e && e.message); return env.ASSETS.fetch(request); }
     }
