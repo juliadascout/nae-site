@@ -256,7 +256,7 @@
            from the signed-in account; this only says so: applied, or how to
            get it. */
         if (q.deal) {
-          summary.appendChild(el("p", "co-note", "12 days of Christmas, Day " + q.deal.day + ": " + q.deal.title
+          summary.appendChild(el("p", "co-note", (q.deal.label || ("12 days of Christmas, Day " + q.deal.day)) + ": " + q.deal.title
             + " (regular $" + cad(q.deal.regular) + ", you save $" + cad(q.deal.saved) + " before HST)"
             + (q.deal.endsText ? ", until " + q.deal.endsText : "") + "."));
         } else if (q.secondCourse) {

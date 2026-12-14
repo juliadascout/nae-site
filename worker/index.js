@@ -12,7 +12,7 @@ import { BF_PATH, saleOpen } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
 import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
 import { loadLive, classesPage, isRegionPage } from "./workshops.js";
-import { holidayDeal } from "./holiday.js";
+import { holidayDeal, dealTag } from "./holiday.js";
 
 /* The site is static. This Worker serves it, and adds the endpoints a
    checkout needs, because a checkout cannot be done safely from the page alone:
@@ -78,7 +78,7 @@ function quote(courseId, withKit, { secondCourse = false, credit = 0, now = Date
   const items = [
     {
       name: (secondCourse ? `${c.name.slice(0, 90)} (${SECOND_COURSE.percent}% multi-course discount)`
-        : deal ? `${c.name.slice(0, 80)} (12 days of Christmas, Day ${deal.day})` : c.name).slice(0, 127),
+        : deal ? `${c.name.slice(0, 80)} (${dealTag(deal)})` : c.name).slice(0, 127),
       quantity: "1",
       /* The category says which line is the course and which the kit
          (stripe.js labels the confirmation's lines from it). */
@@ -175,7 +175,7 @@ export default {
         return json({
           signedIn: sc.signedIn,
           secondCourse: q.secondCourse,
-          deal: q.deal ? { day: q.deal.day, title: q.deal.title, regular: q.deal.regular, saved: q.deal.saved, endsText: q.deal.endsText } : null,
+          deal: q.deal ? { day: q.deal.day, label: q.deal.label, title: q.deal.title, regular: q.deal.regular, saved: q.deal.saved, endsText: q.deal.endsText } : null,
           currency: q.amount.currency_code,
           items: q.items.map((i) => ({ name: i.name, value: i.unit_amount.value })),
           subtotal: q.amount.breakdown.item_total.value,
