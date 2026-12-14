@@ -66,7 +66,7 @@
     return studios.length === 1 ? studios[0].id : null;
   }
   var wantKit = false;
-  var panel, summary, buttons, payButton;
+  var panel, summary, buttons, payButton, emailInput;
 
   /* "1,017.00": the server's amount, only punctuated, never recomputed. */
   function cad(v) {
@@ -181,6 +181,24 @@
       panel.appendChild(lab);
     }
 
+    /* The email first, on our page. Almost everyone who left Stripe's page
+       left before typing one there, so nobody could follow up (Stripe's own
+       abandoned-cart emails are US-only). It goes on to Stripe so the buyer
+       does not type it twice, and onto the lead record so staff see who
+       started checkout and did not finish (worker/stripe.js). */
+    var mailLab = el("label", "co-where");
+    mailLab.appendChild(el("span", null, "Your email"));
+    emailInput = document.createElement("input");
+    emailInput.type = "email";
+    emailInput.id = "co-email";
+    emailInput.name = "email";
+    emailInput.autocomplete = "email";
+    emailInput.required = true;
+    emailInput.maxLength = 254;
+    emailInput.placeholder = "you@example.com";
+    mailLab.appendChild(emailInput);
+    panel.appendChild(mailLab);
+
     summary = panel.appendChild(el("div", "co-sum"));
 
     /* People arrive here from naeinc.ca's Register buttons. Name the school at
@@ -238,7 +256,7 @@
            from the signed-in account; this only says so: applied, or how to
            get it. */
         if (q.deal) {
-          summary.appendChild(el("p", "co-note", "12 days of Christmas, Day " + q.deal.day + ": " + q.deal.title
+          summary.appendChild(el("p", "co-note", (q.deal.label || ("12 days of Christmas, Day " + q.deal.day)) + ": " + q.deal.title
             + " (regular $" + cad(q.deal.regular) + ", you save $" + cad(q.deal.saved) + " before HST)"
             + (q.deal.endsText ? ", until " + q.deal.endsText : "") + "."));
         } else if (q.secondCourse) {
@@ -268,6 +286,12 @@
      to. The buyer pays on Stripe's page, and the sale is recorded when Stripe
      tells the Worker it is paid - not when the buyer comes back here. */
   function pay() {
+    var email = emailInput ? emailInput.value.trim() : "";
+    if (emailInput && !emailInput.checkValidity()) {
+      say("Please enter your email, so we can send your enrolment details.", "error");
+      emailInput.focus();
+      return;
+    }
     payButton.disabled = true;
     say("Opening secure checkout…");
     track("add_payment_info", ecommerce({ payment_type: "stripe_checkout" }));
@@ -275,7 +299,7 @@
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ courseId: courseId, withKit: wantKit, locationId: chosenLocation(),
-                             returnPath: location.pathname })
+                             returnPath: location.pathname, email: email })
     })
       .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (res) {

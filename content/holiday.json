@@ -1,5 +1,5 @@
 {
-  "_comment": "12 days of Christmas (Kalleigh's schedule, NAE TEAM chat, Dec 2026). Days 2 to 11 are the dated prescheduled workshops; this file holds Day 1 ($100 off every course, every studio) and Day 12 (Makeup Artist Training for $1,500 until January 30). Kalleigh gave no start dates, so both run from launch; Day 1 ends at the end of Tuesday December 8. starts/ends are UTC instants (Ontario midnight is 05:00Z in winter). 'off' takes dollars off every course fee; 'courseId' + 'price' sets one course's price; 'where' is the studio line on /classes/. Kit never discounted, no stacking, cap courses still book a call. Copied into worker/prices.json by the build (build.py HOLIDAY, worker/holiday.js). Whitelisted in .gitignore.",
+  "_comment": "12 days of Christmas (Kalleigh's schedule, NAE TEAM chat, Dec 2026). Days 2 to 11 are the dated prescheduled workshops; this file holds Day 1 ($100 off every course, every studio) and Day 12 (Makeup Artist Training for $1,500 until January 30). Kalleigh gave no start dates, so both run from launch; Day 1 ends at the end of Tuesday December 8. starts/ends are UTC instants (Ontario midnight is 05:00Z in winter). 'off' takes dollars off every course fee; 'courseId' + 'price' sets one course's price; 'where' is the studio line on /classes/. Kit never discounted, no stacking, cap courses still book a call. Copied into worker/prices.json by the build (build.py HOLIDAY, worker/holiday.js). Whitelisted in .gitignore. A deal may carry 'label' (e.g. 'December Holiday Sale'), shown in place of '12 days of Christmas, Day N'; such a deal has no 'day'.",
   "deals": [
     {
       "id": "xmas-day-1",
@@ -21,6 +21,149 @@
       "courseId": "crs-makeup-artist-training-on-other",
       "price": 1500,
       "where": "St. Catharines or Niagara Falls"
+    },
+    {
+      "id": "dec-sale-facial",
+      "label": "December Holiday Sale",
+      "title": "Facial Training for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-facial-training",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-hair-fusion",
+      "label": "December Holiday Sale",
+      "title": "Fusion Hair Extensions for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-fusion-hair-extensions",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-hair-tape-in",
+      "label": "December Holiday Sale",
+      "title": "Tape-In Hair Extensions for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-tape-in-hair-extensions",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-hair-micro-link",
+      "label": "December Holiday Sale",
+      "title": "Micro Link, Micro Loop & Nano Ring Hair Extensions for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-micro-link-micro-loop-and-nano-ring-hair-extensions",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-hair-braid-in",
+      "label": "December Holiday Sale",
+      "title": "Braid-In Hair Extensions for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-braid-in-hair-extensions",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-hair-classic-weave",
+      "label": "December Holiday Sale",
+      "title": "Classic Weave Hair Extensions for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-classic-weave-hair-extensions",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-hair-locs",
+      "label": "December Holiday Sale",
+      "title": "Locs Hair Extensions for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-locs-hair-extensions",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-nail-tech",
+      "label": "December Holiday Sale",
+      "title": "Basic Nail Tech Training for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-basic-nail-training",
+      "price": 500,
+      "where": "St. Catharines, Niagara Falls or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-pedicure",
+      "label": "December Holiday Sale",
+      "title": "Pedicure Training Course for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-pedicure-training-course",
+      "price": 500,
+      "where": "St. Catharines, Niagara Falls or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-sugaring",
+      "label": "December Holiday Sale",
+      "title": "Basic Body Sugaring for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-basic-body-sugaring",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-teeth-whitening",
+      "label": "December Holiday Sale",
+      "title": "Teeth Whitening Training for $400",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-teeth-whitening-training",
+      "price": 400,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-spray-tan",
+      "label": "December Holiday Sale",
+      "title": "Spray Tan for $600",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-spray-tan",
+      "price": 600,
+      "where": "St. Catharines or Richmond Hill"
+    },
+    {
+      "id": "dec-sale-waxing",
+      "label": "December Holiday Sale",
+      "title": "Basic Body Waxing for $500",
+      "starts": "2026-12-12T05:00:00Z",
+      "ends": "2027-01-01T05:00:00Z",
+      "endsText": "December 31",
+      "courseId": "crs-basic-body-waxing",
+      "price": 500,
+      "where": "St. Catharines or Richmond Hill"
     }
   ]
 }
