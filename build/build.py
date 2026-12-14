@@ -1965,6 +1965,15 @@ def _class_when(k):
         day = d.strftime("%B ") + str(d.day) + " to " + (str(e.day) if e.month == d.month else e.strftime("%B ") + str(e.day))
     return day, f"{clock(k['start'])} to {clock(k['end'])}"
 
+# The 2-student minimum (Julia, 14 Dec 2026). The short line sits under each
+# workshop's Reserve My Spot button (worker/workshops.js liveCards says the
+# same); the full one is on /classes/ and, word for word, in the refund
+# policy on the About page, so every enrolment email carries it.
+MIN_SHORT = "Runs with at least 2 students."
+MIN_FULL = ("Prescheduled workshops run with at least 2 students. If a workshop has fewer than 2 students "
+            "3 days before it starts, we'll move you to the nearest date or studio for the same course and "
+            "let you know by email. If the new date doesn't work for you, you can pick another date or get a full refund.")
+
 def class_cards(classes, empty="No dated classes are open right now. New dates are added here as they are set."):
     """The workshop cards, as /classes/ shows them. Also on the regional pages,
        filtered to the studios near the region (worker/workshops.js liveCards
@@ -1986,7 +1995,8 @@ def class_cards(classes, empty="No dated classes are open right now. New dates a
         <input type="hidden" data-studio value="{E(k['studio'])}">
         {kit}
         <button class="btn btn-p bf-go" type="button" data-go>Reserve My Spot</button>
-        <a class="bf-more" href="/courses/{E(c['slug'])}/">About this course</a>"""
+        <a class="bf-more" href="/courses/{E(c['slug'])}/">About this course</a>
+        <p class="bf-min">{E(MIN_SHORT)}</p>"""
         else:
             buy = f"""<p class="bf-price"><b class="tnum">{money(c['price'])}</b> <span>+ HST</span></p>
         <a class="btn btn-p" href="/courses/{E(c['slug'])}/">Enrol in this course</a>"""
@@ -2013,6 +2023,7 @@ def page_classes():
       <p class="co-msg" data-msg hidden></p>
       {holiday_block()}
       {listing}
+      <p class="fine bf-min-full">{E(MIN_FULL)}</p>
       <div class="card bf-code">
         <h2>Don't see a date that works?</h2>
         <p>Every course can also be booked on a date that suits you. Enrol, then ask for the dates you'd like from My courses.</p>
