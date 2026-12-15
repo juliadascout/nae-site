@@ -329,6 +329,14 @@
       "kitCost": 0,
       "hasKit": false,
       "capAck": false
+    },
+    "crs-brow-shaping-and-waxing": {
+      "slug": "brow-shaping-and-waxing",
+      "name": "Brow Shaping and Waxing",
+      "price": 300,
+      "kitCost": 100,
+      "hasKit": true,
+      "capAck": false
     }
   },
   "studios": {
