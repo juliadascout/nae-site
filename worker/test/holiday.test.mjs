@@ -19,6 +19,17 @@ registerHooks({
 });
 const { default: worker } = await import('../index.js');
 const prices = JSON.parse(readFileSync(new URL('../prices.json', import.meta.url), 'utf8'));
+/* The cap rule (a fee at or over prices.cap books a call instead of paying
+   online) is tested on a real course when one is over the cap. When none is,
+   a test-only copy of a course priced at the cap stands in, in the Worker's
+   price list and in this file's copy, so the rule is still checked. */
+if (!Object.values(prices.courses).some((c) => c.price >= prices.cap && !c.capAck)) {
+  const live = (await import('../prices.json')).default;
+  const [, base] = Object.entries(prices.courses)[0];
+  const fake = { ...base, slug: 'test-capped-course', name: 'Test course at the cap', price: prices.cap, capAck: false };
+  live.courses['crs-test-capped-course'] = fake;
+  prices.courses['crs-test-capped-course'] = { ...fake };
+}
 const { holidayDeal } = await import('../holiday.js');
 
 let pass = 0, fail = 0;
