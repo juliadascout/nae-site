@@ -916,3 +916,5 @@ h1,h2{text-wrap:balance}
 .soc-row{display:flex;gap:.5rem}
 .ftr .soc{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--rule);border-radius:999px;color:var(--ink-2)}
 .ftr .soc:hover{color:var(--plum);border-color:var(--plum)}
+/* Subject blurb on the home page tiles */
+.tile .tile-b{font-size:.86rem;line-height:1.45;color:var(--ink-2);margin-top:.45rem}
