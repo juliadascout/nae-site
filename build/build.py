@@ -77,6 +77,12 @@ SITE = {"legal":"National Association of Estheticians Inc.","short":"NAE",
         # by course or location id; every page reads it from here, so nothing
         # else has to change.
         "booking":"https://calendar.app.google/LCuCVyxqmcADXTeH6",
+        # NAE's own social profiles, as naeinc.ca links them (checked 15 Dec 2026).
+        # Shown at the foot of every page and listed as sameAs in the
+        # organisation's structured data.
+        "social":[("Instagram","https://www.instagram.com/naeinc.ca/"),
+                  ("Facebook","https://www.facebook.com/naeinc.ca/"),
+                  ("LinkedIn","https://ca.linkedin.com/company/national-association-of-estheticians")],
         # Which studio's address is the mailing address at the foot of a
         # student's enrolment email: Canadian anti-spam law (CASL) wants one on
         # any business email, and the buyer's record of an online purchase
@@ -380,7 +386,7 @@ def ld_org(full=False):
             **({"knowsAbout": ALL_SKILLS} if full else {}),
             # The same organisation's other website, while both are up: one entity
             # with two addresses, not two businesses with the same phone number.
-            **({"sameAs": [LEGACY + "/"]} if LEGACY else {})}
+            "sameAs": ([LEGACY + "/"] if LEGACY else []) + [u for _, u in SITE["social"]]}
 
 def trim_title(t):
     """Drop only the boilerplate, and only when the title is too long.
@@ -534,6 +540,22 @@ LINK_GUARD = ('\n<script>(function(){function take(){'
 # choice (UX review, 10 Nov 2026). The hero keeps its one entrance.
 REVEAL_JS = ""
 
+SOCIAL_ICON = {
+    "Instagram": '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>',
+    "Facebook": '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/>',
+    "LinkedIn": '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/>',
+}
+
+def social_links():
+    """NAE's social profiles at the foot of every page, as small icon buttons
+       with their names for screen readers. The profiles are SITE["social"]."""
+    links = "".join(
+        f'<a class="soc" href="{E(u)}" rel="noopener me" target="_blank" aria-label="NAE on {E(n)}" title="{E(n)}">'
+        f'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" '
+        f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{SOCIAL_ICON.get(n, "")}</svg></a>'
+        for n, u in SITE["social"])
+    return f'<div class="ftr-soc"><span>Follow NAE</span><div class="soc-row">{links}</div></div>'
+
 def shell(title, desc, path, body, canonical=None):
     # While naeinc.ca is up, its Register and Book buttons send people here. Say so
     # in the footer of every page, with a link back, so nobody wonders whose site
@@ -585,12 +607,13 @@ def shell(title, desc, path, body, canonical=None):
 </div></header>
 <main>{body}</main>
 <footer class="ftr"><div class="wrap">
-  <div><strong style="color:var(--ink)">{E(SITE['legal'])}</strong><br>
+  <div><span style="color:var(--ink);font-weight:700">{E(SITE['legal'])}</span><br>
     <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a> &nbsp;&middot;&nbsp;
     <a href="mailto:{E(SITE['email'])}">{E(SITE['email'])}</a><br>
     <a href="{SITE['booking']}" rel="noopener">Book a Call or Tour</a>{legacy_line}</div>
   <div>{open_names}</div>
   <div>Kits are optional and priced separately.<br>Certificate of completion issued on every course.</div>
+  {social_links()}
 </div></footer>{REVEAL_JS}</body></html>"""
 
 # ---------------------------------------------------------------- partials
@@ -1196,7 +1219,7 @@ def yt_section(sid, yt, title, still, cls="pfsec reveal"):
     yt = str(yt or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{11}", yt):
         return ""
-    img = f'<img src="{still}" alt="" loading="lazy" decoding="async">' if still else ""
+    img = f'<img src="{still}" alt="{E(title)}" loading="lazy" decoding="async">' if still else ""
     return (f'<section class="{cls}" id="{sid}"><h2 style="margin-bottom:.8rem">{E(title)}</h2>'
             f'<a class="pfyt" href="https://www.youtube.com/watch?v={yt}" data-yt="{yt}" '
             f'data-title="{E(title)}" aria-label="Play the video: {E(title)}" rel="noopener">{img}'
@@ -1214,7 +1237,7 @@ def card_ph(l):
         return '<div class="ph" aria-hidden="true"></div>'
     # The card is a link already named by the studio's heading, so the photo
     # adds nothing to read aloud.
-    return f'<div class="ph ph-img"><img src="{src}" alt="" loading="lazy" decoding="async"></div>'
+    return f'<div class="ph ph-img"><img src="{src}" alt="{E(studio_alt(l))}" loading="lazy" decoding="async"></div>'
 
 # The home video plays the way it does on naeinc.ca: on its own, muted and
 # looping, with an Unmute button for its sound. Phones get the lighter export.
@@ -1295,9 +1318,9 @@ def page_home():
         f'<h3>{E(l["name"])}</h3><p>{E(l["region"])}</p></div></a>' for l in home_locs)
     media = hero_media()
     body = f"""<div class="wrap hero{' has-media' if media else ''}"><div class="hero-copy">
-  <p class="eyebrow">Hands-on beauty training &middot; Ontario</p>
-  <h1>Learn by doing,<br>with a trainer beside you.</h1>
-  <p class="lede">{len(COURSES)} courses in {E(subject_sentence())}.
+  <p class="eyebrow">Learn by doing &middot; Ontario</p>
+  <h1>Hands-on beauty courses,<br>with a trainer beside you.</h1>
+  <p class="lede">{len(COURSES)} hands-on beauty courses in {E(subject_sentence())}.
     {len(home_open)} studios open across Niagara and York Region. Every course finishes with a certificate
     of completion, and kits are always optional.</p>
   <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.6rem">
@@ -1315,7 +1338,11 @@ def page_home():
   <span>Set dates at our studios, at workshop prices. Reserve a spot online.</span></div>
   <div class="ctab"><a class="btn btn-p" href="{promo_classes()}">See the dates</a></div></div></div>
 <div class="wrap pad"><p class="eyebrow">Pick a subject</p>
-  <h2 style="margin-bottom:1.4rem">What do you want to learn?</h2><div class="grid3">{tiles}</div></div>
+  <h2 style="margin-bottom:1.4rem">What do you want to learn?</h2><div class="grid3">{tiles}</div>
+  <p class="lede" style="margin-top:1.6rem;max-width:62ch">Every beauty course starts with the theory,
+    which you can study online or from the book. Then you train hands-on with your trainer beside you,
+    in a small group or one-on-one, depending on the course. You finish with a certificate of completion,
+    and the starter kit is your choice, never part of the course fee.</p></div>
 {video_card(_video(home=True), '<div class="wrap pad"><div class="card c-video">{}</div></div>')}
 <div class="wrap pad"><p class="eyebrow">Where we teach</p>
   <h2 style="margin-bottom:1.4rem">Our studios</h2><div class="lcards">{locs}</div></div>
