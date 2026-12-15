@@ -540,6 +540,40 @@ LINK_GUARD = ('\n<script>(function(){function take(){'
 # choice (UX review, 10 Nov 2026). The hero keeps its one entrance.
 REVEAL_JS = ""
 
+# The picture a shared link shows (og:image / twitter:image), by page path. A
+# page that has a photo of its own sets it with page_image(); every other page
+# shows the brand card.
+PAGE_IMAGE = {}
+OG_DEFAULT = ("/brand/nae-og-share-1200x630.png", "National Association of Estheticians", 1200, 630)
+
+def jpeg_size(path):
+    """(width, height) from a JPEG's frame header, or None. Enough for the
+       og:image size tags without an image library in the build."""
+    try:
+        with open(path, "rb") as f:
+            d = f.read()
+    except OSError:
+        return None
+    i = 2
+    while i + 9 < len(d):
+        if d[i] != 0xFF:
+            i += 1; continue
+        m = d[i + 1]
+        if m in (0xC0, 0xC1, 0xC2):
+            return int.from_bytes(d[i+7:i+9], "big"), int.from_bytes(d[i+5:i+7], "big")
+        if m == 0xD8 or 0xD0 <= m <= 0xD7:
+            i += 2; continue
+        i += 2 + int.from_bytes(d[i+2:i+4], "big")
+    return None
+
+def page_image(path, rel, alt):
+    """Use the media.json file rel (media/...) as path's link-preview picture."""
+    src = media_url(rel)
+    if not src:
+        return
+    wh = jpeg_size(os.path.join(ROOT, "assets", *str(rel).strip("/").split("/"))) or (None, None)
+    PAGE_IMAGE[path] = (src, alt, *wh)
+
 SOCIAL_ICON = {
     "Instagram": '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/>',
     "Facebook": '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/>',
@@ -572,6 +606,10 @@ def shell(title, desc, path, body, canonical=None):
         for n, h in NAV)
     # Only the studios (Julia, 14 Dec 2026: "fix it"); Niagara Falls is pop-ups now.
     open_names = " &middot; ".join(E(l["name"]) for l in OPEN if l["id"] not in UNLISTED_STUDIOS)
+    og_src, og_alt, og_w, og_h = PAGE_IMAGE.get(path, OG_DEFAULT)
+    og_src = og_src if og_src.startswith("https://") else SITE["url"] + og_src
+    og_wh = (f'\n<meta property="og:image:width" content="{og_w}">'
+             f'\n<meta property="og:image:height" content="{og_h}">') if og_w and og_h else ""
     return f"""<!doctype html>
 <html lang="en-CA"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -591,8 +629,14 @@ def shell(title, desc, path, body, canonical=None):
 <meta property="og:title" content="{E(title)}">
 <meta property="og:description" content="{E(desc)}">
 <meta property="og:url" content="{E(canon)}">
-<meta property="og:image" content="{SITE['url']}/brand/nae-og-share-1200x630.png">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="{E(og_src)}">{og_wh}
+<meta property="og:image:alt" content="{E(og_alt)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{E(title)}">
+<meta name="twitter:description" content="{E(desc)}">
+<meta name="twitter:image" content="{E(og_src)}">
+<meta name="twitter:image:alt" content="{E(og_alt)}">
 <script src="/src.js" defer></script>{robots}{guard}{ga_tag()}{gtm_tag()}{meta_tag()}
 </head><body>
 {gtm_noscript()}{promo_banner(path)}<header class="hdr"><div class="wrap">
@@ -841,6 +885,9 @@ def page_region(r):
             f"hands-on near you. Kits optional.")
     if len(desc) > 160:
         desc = f"Beauty courses near {title}. Enrol now and start with the theory."
+    x = _region_media(r)
+    page_image(region_path(r), x.get("og") or x.get("photo"),
+               x.get("alt") or f"Beauty training near {title}")
     return (region_path(r), f"Beauty Courses Near {title} | {SITE['short']}", desc, body)
 
 BLURB = {"lash":"Isolation, placement, retention and aftercare, practised on a live model with your trainer beside you.",
@@ -1208,6 +1255,12 @@ def _studio(l):
 def studio_photo(l):
     return media_url(_studio(l).get("photo"))
 
+def focus_style(x):
+    """media.json "focus": which part of a photo to keep when a frame crops it
+       (CSS object-position, e.g. "50% 30%")."""
+    f = str((x or {}).get("focus") or "").strip() if isinstance(x, dict) else ""
+    return f' style="object-position:{E(f)}"' if re.fullmatch(r"\d{1,3}% \d{1,3}%", f) else ""
+
 def studio_alt(l):
     return _studio(l).get("alt") or f"Inside the {l['name']} studio"
 
@@ -1237,7 +1290,7 @@ def card_ph(l):
         return '<div class="ph" aria-hidden="true"></div>'
     # The card is a link already named by the studio's heading, so the photo
     # adds nothing to read aloud.
-    return f'<div class="ph ph-img"><img src="{src}" alt="{E(studio_alt(l))}" loading="lazy" decoding="async"></div>'
+    return f'<div class="ph ph-img"><img src="{src}" alt="{E(studio_alt(l))}"{focus_style(_studio(l))} loading="lazy" decoding="async"></div>'
 
 # The home video plays the way it does on naeinc.ca: on its own, muted and
 # looping, with an Unmute button for its sound. Phones get the lighter export.
@@ -1503,7 +1556,7 @@ def page_locations():
     cards = []
     for l in shown:
         src = studio_photo(l); addr = loc_addr(l); url = f"/locations/{slugify(l['name'])}/"
-        img = (f'<img src="{src}" alt="{E(studio_alt(l))}" loading="lazy" decoding="async">' if src
+        img = (f'<img src="{src}" alt="{E(studio_alt(l))}"{focus_style(_studio(l))} loading="lazy" decoding="async">' if src
                else '<div class="ph" aria-hidden="true"></div>')
         is_open = l["status"] == "open"
         n = len(loc_courses(l))
@@ -1544,9 +1597,14 @@ def page_locations():
               '<p>Tell us where you are and we\'ll look at a pop-up near you. Own a salon? Suggest yourself as a host.</p></div>'
               '<div class="phero-act"><a class="btn" href="/contact/?popup=My%20area#ask">Request a pop-up</a>'
               '<a class="btn btn-line" href="/contact/?host=My%20area#ask">Suggest a host</a></div></div></section>')
+    # The sharpest studio preview stands for the page.
+    best = max((l for l in shown if l["status"] == "open" and _studio(l).get("og")), default=None,
+               key=lambda l: (jpeg_size(os.path.join(ROOT, "assets", *_studio(l)["og"].split("/"))) or (0, 0))[0])
+    if best:
+        page_image("/locations/", _studio(best)["og"], studio_alt(best))
     return ("/locations/", f"Where We Teach: Studios & Pop-ups | {SITE['short']}",
-            f"Our studios in {', '.join(l['name'] for l in shown if l['status']=='open')}, "
-            f"plus pop-ups across Ontario.", body)
+            f"Beauty training at our {names.replace('&amp;', '&')} studios, plus pop-ups coming across "
+            f"Ontario. Enrol now and start with the theory.", body)
 
 def page_location(l):
     cs = loc_courses(l); addr = loc_addr(l)
@@ -1564,9 +1622,10 @@ def page_location(l):
                 f"Beauty training coming soon to {l['name']}.", body)
     areas = [a for a in AREAS if a[1] == l["id"]]
     photo = studio_photo(l)
-    photo_html = (f'<figure class="loc-photo"><img src="{photo}" alt="{E(studio_alt(l))}" '
-                  f'decoding="async"></figure>') if photo else ""
     st = _studio(l)
+    photo_html = (f'<figure class="loc-photo"><img src="{photo}" alt="{E(studio_alt(l))}"{focus_style(st)} '
+                  f'decoding="async"></figure>') if photo else ""
+    page_image(f"/locations/{slugify(l['name'])}/", st.get("og") or st.get("photo"), studio_alt(l))
     tour = yt_section("tour", st.get("youtube"), st.get("youtube_title") or f"Tour the {l['name']} studio",
                       media_url(st.get("youtube_still")), cls="")
     tour_html = f'<div class="card">{tour}</div>' if tour else ""
@@ -1593,6 +1652,7 @@ def page_location(l):
         {"@type": "LocalBusiness", "name": f"{SITE['short']} {l['name']}",
          "parentOrganization": ld_org(),
          "url": f"{SITE['url']}/locations/{slugify(l['name'])}/",
+         **({"image": SITE["url"] + photo} if photo else {}),
          "telephone": SITE["phone"], "email": SITE["email"],
          "address": ld_addr(l),
          # What is taught at this studio, as the skills each course covers.
@@ -1608,13 +1668,18 @@ def page_location(l):
         desc = f"Beauty and esthetics training in {l['name']}, {l['region']}. {len(cs)} courses."
     return (f"/locations/{slugify(l['name'])}/", f"{l['name']} Beauty School | {SITE['short']}", desc, body)
 
+def _region_media(r):
+    v = _section("regions").get(r["slug"])
+    return {"photo": v} if isinstance(v, str) else (v if isinstance(v, dict) else {})
+
 def region_ph(r):
     """The picture strip on a region card: its photo (content/media.json
        "regions", by slug), or the studio card's gradient until one is there."""
-    src = media_url(_section("regions").get(r["slug"]))
+    x = _region_media(r); src = media_url(x.get("photo"))
     if not src:
         return '<div class="ph" aria-hidden="true"></div>'
-    return f'<div class="ph ph-img"><img src="{src}" alt="" loading="lazy" decoding="async"></div>'
+    # The card is a link named by its heading, so the photo is decoration.
+    return f'<div class="ph ph-img"><img src="{src}" alt=""{focus_style(x)} loading="lazy" decoding="async"></div>'
 
 def page_areas():
     # One card per region (REGIONS), like the studio cards on /locations/; the
