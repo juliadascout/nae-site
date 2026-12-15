@@ -14,12 +14,15 @@
       "youtube": "OiCxixDhGCA",
       "youtube_title": "Tour the Richmond Hill studio",
       "youtube_still": "media/studios/richmond-hill-tour.jpg",
+      "og": "media/og/richmond-hill.jpg",
       "note": "Photo 'Studio1.jpg' from Vagisha's October shoot (Drive, 30 Oct 2026); tour video 'NAE Richmond Hill Tour' on NAE's YouTube channel, sent by Julia 3 Nov 2026."
     },
     "st-catharines": {
-      "photo": "media/studios/st-catharines-studio.jpg",
-      "alt": "A training session in a treatment room at the St. Catharines studio",
-      "note": "stc_homepagepic.png, sent by Julia 8 Dec 2026 to replace the temporary naeinc.ca photo."
+      "photo": "media/studios/st-catharines-makeup-class.jpg",
+      "focus": "50% 30%",
+      "alt": "An instructor with her model after a makeup class at the St. Catharines studio",
+      "og": "media/og/st-catharines.jpg",
+      "note": "Approved class photo from Isha, sent by Julia 15 Dec 2026, replacing stc_homepagepic.png (low quality). Room matched to that photo (white cabinets, framed art)."
     },
     "niagara-falls": {
       "photo": "media/studios/niagara-falls-nail-room.jpg",
@@ -141,7 +144,16 @@
     }
   },
   "regions": {
-    "about": "Areas served cards, by region (build.py REGIONS): peel, york, toronto, hamilton, niagara. Write media/... as for studios; empty keeps the gradient. Waiting on Isha's approved photos (Julia, 14 Dec 2026).",
-    "peel": "", "york": "", "toronto": "", "hamilton": "", "niagara": ""
+    "about": "Areas served cards and region pages, by region (build.py REGIONS). photo shows on the card, og is the picture a shared link shows (1200x630, or 600x315 from a small original). Approved photos sent by Julia, 15 Dec 2026. Only York's was taken in that region (Richmond Hill studio); the others are NAE class photos and the pages say nothing about where they were taken.",
+    "peel": {"photo": "media/regions/peel-teeth-whitening-class.jpg", "og": "media/og/region-peel.jpg",
+             "alt": "Two NAE students applying whitening gel during a teeth whitening class"},
+    "york": {"photo": "media/studios/richmond-hill-graduate.jpg", "focus": "50% 30%", "og": "media/og/region-york.jpg",
+             "alt": "A graduate holding her NAE certificate of completion with her instructor at the Richmond Hill studio"},
+    "toronto": {"photo": "media/regions/toronto-teeth-whitening-shade-guide.jpg", "focus": "50% 62%", "og": "media/og/region-toronto.jpg",
+                "alt": "A shade guide held up to a smile during a teeth whitening class"},
+    "hamilton": {"photo": "media/regions/hamilton-facial-class.jpg", "og": "media/og/region-hamilton.jpg",
+                 "alt": "An instructor watching a student give a facial with a steamer"},
+    "niagara": {"photo": "media/regions/niagara-nail-workshop.jpg", "og": "media/og/region-niagara.jpg",
+                "alt": "Students practising at a nail station during a Niagara nail workshop"}
   }
 }
