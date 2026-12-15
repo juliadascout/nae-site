@@ -335,7 +335,7 @@
       "name": "Brow Shaping and Waxing",
       "price": 300,
       "kitCost": 100,
-      "hasKit": false,
+      "hasKit": true,
       "capAck": false
     }
   },
