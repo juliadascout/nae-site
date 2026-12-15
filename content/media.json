@@ -117,6 +117,29 @@
       }
     }
   },
+  "subject_photos": {
+    "note": "One photo per subject on /courses/ (Julia's class photos, 15 Dec 2026). A subject left out shows its name on a blush panel instead.",
+    "brow": {
+      "photo": "media/subjects/brow.jpg",
+      "alt": "A student practising brow mapping on a brow chart"
+    },
+    "skin": {
+      "photo": "media/subjects/skin.jpg",
+      "alt": "A facial training session with a steamer"
+    },
+    "nails": {
+      "photo": "media/subjects/nails.jpg",
+      "alt": "Students at nail stations during a nail technician class"
+    },
+    "makeup": {
+      "photo": "media/subjects/makeup.jpg",
+      "alt": "A makeup artist student applying makeup on a model"
+    },
+    "body": {
+      "photo": "media/subjects/body.jpg",
+      "alt": "A teeth whitening treatment during training"
+    }
+  },
   "regions": {
     "about": "Areas served cards, by region (build.py REGIONS): peel, york, toronto, hamilton, niagara. Write media/... as for studios; empty keeps the gradient. Waiting on Isha's approved photos (Julia, 14 Dec 2026).",
     "peel": "", "york": "", "toronto": "", "hamilton": "", "niagara": ""

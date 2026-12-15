@@ -550,15 +550,6 @@
    "totalHours": 4.0,
    "sessions": 2,
    "hoursPerSession": 2.0
-  },
-  "crs-brow-shaping-and-waxing": {
-   "name": "Brow Shaping and Waxing",
-   "group": "Brows",
-   "station": "Treatment Bed",
-   "needsWash": false,
-   "totalHours": 6,
-   "sessions": 1,
-   "hoursPerSession": 6
   }
  },
  "instructors": {

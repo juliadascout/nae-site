@@ -344,7 +344,10 @@ OPEN = [l for l in LOCS if l["status"] == "open"]
 # out of the sitemap.
 NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/", "/black-friday/"}
 
-NAV = [("Courses","/courses/"),("Locations","/locations/"),("Areas Served","/areas-served/"),
+# Redesign (Julia, 15 Dec 2026): Locations and Areas Served are one "Where we
+# teach" page (studios plus the pop-up regions); /areas-served/ stays, linked
+# from it. Workshops are the prescheduled dates on /classes/.
+NAV = [("Courses","/courses/"),("Workshops","/classes/"),("Where We Teach","/locations/"),
        ("Our Team","/our-team/"),("Contact","/contact/"),]
 
 def ld(*objs):
@@ -1374,18 +1377,83 @@ def page_subject(k):
     desc = f"{title} at {SITE['short']}: {len(cs)} hands-on course{'' if len(cs) == 1 else 's'}, from {money(low)}."
     return (f"/{SUBJECT_PAGE[k]}/", f"{title} | {SITE['short']}", desc[:160], body)
 
+# Subject blurbs and photos for /courses/ (redesign, Julia 15 Dec 2026).
+SUBJECT_BLURB = {"lash": "Classic, hybrid and volume extensions, lifts and tints.",
+                 "brow": "Mapping, shaping, lamination, tinting and microblading.",
+                 "hair": "Fusion, tape-in, micro link, braid-in, weave and locs.",
+                 "skin": "Facials and microdermabrasion.",
+                 "nails": "Acrylic, gel and Gel X, pedicures and nail art.",
+                 "remove": "Sugaring, waxing and threading, body to Brazilian.",
+                 "makeup": "On yourself, or on clients as a working artist.",
+                 "body": "Spray tan, massage, teeth whitening and the business side."}
+
+def subject_photo(k):
+    v = _section("subject_photos").get(k)
+    v = v if isinstance(v, dict) else {}
+    return media_url(v.get("photo")), (v.get("alt") or "")
+
+def page_hero(kicker, title, lede, actions):
+    """The intro video across the page with the headline on a white card over
+       it, as naeinc.ca opens (Kalleigh, 15 Dec 2026). Without the video it is
+       the card alone on the blush wash."""
+    h = _section("home")
+    poster = media_url(h.get("poster")); video = media_url(h.get("video"), "video")
+    media = ""
+    if video:
+        still = f' poster="{poster}"' if poster else ""
+        phone = media_url(h.get("video_phone"), "video")
+        phone = f' data-src-phone="{phone}"' if phone else ""
+        media = (f'<div class="phero-media"><video muted loop playsinline preload="none"{still} '
+                 f'aria-label="{E(h.get("alt") or "NAE intro video")}" data-src="{video}"{phone}></video>'
+                 f'<button type="button" class="hv-mute" aria-pressed="false" hidden>Unmute</button></div>'
+                 + HERO_VIDEO_JS)
+    elif poster:
+        media = f'<div class="phero-media"><img src="{poster}" alt="" decoding="async"></div>'
+    return (f'<section class="phero{"" if media else " phero-plain"}">{media}<div class="wrap">'
+            f'<div class="phero-card"><p class="eyebrow">{kicker}</p><h1>{title}</h1>'
+            f'<p class="lede">{lede}</p><div class="phero-act">{actions}</div></div></div></section>')
+
+def ccard(c):
+    kit = (f'Kit {money(c["kitCost"])} optional' if c["kitFixed"]
+           else ("Kit options optional" if c["hasKit"] else "No kit needed"))
+    master = "Master" in c["name"]
+    tag = '<span class="ccard-tag">Master level</span>' if master else ""
+    return (f'<a class="ccard{" ccard-m" if master else ""}" href="/courses/{c["slug"]}/">{tag}'
+            f'<h3>{E(c["name"])}</h3><p>{E(c["duration"])}</p>'
+            f'<span class="ccard-f"><b class="tnum">{money(c["price"])}</b><small>{kit}</small></span></a>')
+
 def page_courses():
     subs = {}
     for c in COURSES: subs.setdefault(c["subject"], []).append(c)
-    body = (f'<div class="wrap pad"><p class="eyebrow">All courses</p><h1 style="margin-bottom:.7rem">Courses</h1>'
-            f'<p class="lede" style="margin-bottom:1.6rem">Hours shown are the full programme. '
-            f'<strong>Kits are optional</strong> and never part of the course fee.</p>'
-            + "".join(
-                f'<section class="csec" id="{k}"><h2><a href="/{SUBJECT_PAGE[k]}/">{E(label)}</a></h2>'
-                + (f'<p class="csec-skills">{E(" · ".join(SUBJECT_SKILLS[k]))}</p>' if SUBJECT_SKILLS.get(k) else "")
-                + "".join(crow(c) for c in subs[k]) + '</section>'
-                for k, label in SUBJECTS if subs.get(k))
-            + '</div>')
+    live = [(k, label) for k, label in SUBJECTS if subs.get(k)]
+    chips = "".join(
+        f'<a href="#{k}">{E(label)} <span>from {money(min(c["price"] for c in subs[k]))}</span></a>'
+        for k, label in live)
+    secs = []
+    for n, (k, label) in enumerate(live):
+        cs = subs[k]
+        src, alt = subject_photo(k)
+        fig = (f'<figure class="csub-ph"><img src="{src}" alt="{E(alt)}" loading="lazy" decoding="async"></figure>'
+               if src else f'<div class="csub-ph csub-ph-type" aria-hidden="true"><span>{E(label)}</span></div>')
+        secs.append(
+            f'<section class="csec csub{" csub-alt" if n % 2 else ""}" id="{k}"><div class="wrap">{fig}'
+            f'<div class="csub-bd"><p class="csub-k">{len(cs)} course{"s" if len(cs) != 1 else ""} '
+            f'&middot; from {money(min(c["price"] for c in cs))}</p>'
+            f'<h2><a href="/{SUBJECT_PAGE[k]}/">{E(label)}</a></h2>'
+            f'<p class="csub-blurb">{E(SUBJECT_BLURB.get(k, ""))}</p>'
+            f'<div class="ccards">{"".join(ccard(c) for c in cs)}</div></div></div></section>')
+    body = (page_hero(f"{len(COURSES)} hands-on courses",
+                      "Learn with a trainer beside you",
+                      f"One-on-one or in a small group: {E(subject_sentence())}. Every course ends with a "
+                      f"certificate of completion, and training dates are set around your schedule.",
+                      f'<a class="btn btn-p" href="#{live[0][0]}">Browse by subject</a>'
+                      f'<a class="btn btn-o" href="{SITE["booking"]}" rel="noopener">Help me choose</a>')
+            + f'<nav class="cchips" aria-label="Subjects"><div class="wrap"><div class="cchips-row">{chips}</div>'
+              f'<p>Prices are the full course fee before HST. Kits are always optional, so you can bring your own tools.</p></div></nav>'
+            + "".join(secs)
+            + f'<section class="cta-band"><div class="wrap"><div><h2>Not sure where to start?</h2>'
+              f'<p>Book a free 15-minute call. We\'ll talk through dates, the kit and what each course covers.</p></div>'
+              f'<a class="btn" href="{SITE["booking"]}" rel="noopener">Book a 15-minute call</a></div></section>')
     # The whole list, grouped as the page groups it, with the prices the page
     # shows. One machine-readable index of everything NAE teaches and charges.
     body += ld({"@type": "OfferCatalog", "name": "Courses", "url": f"{SITE['url']}/courses/",
@@ -1404,18 +1472,54 @@ def page_courses():
     return ("/courses/", f"Beauty Courses & Prices | {SITE['short']}", desc, body)
 
 def page_locations():
-    cards = "".join(
-        f'<a class="lcard" href="/locations/{slugify(l["name"])}/">{card_ph(l)}'
-        f'<div class="bd"><p class="lbadge">'
-        f'{"Now enrolling" if l["status"]=="open" else "Coming soon"}</p><h2>{E(l["name"])}</h2>'
-        f'<p>{E(l["region"])}</p><p style="margin-top:auto;padding-top:.5rem">'
-        f'{str(len(loc_courses(l))) + " courses taught here" if l["status"]=="open" else "Join the waiting list"}</p>'
-        f'</div></a>' for l in LOCS if l["id"] not in UNLISTED_STUDIOS)
-    return ("/locations/", f"Locations | {SITE['short']}",
-            "Our studios across Niagara Region and York Region.",
-            f'<div class="wrap pad"><p class="eyebrow">Studios</p><h1 style="margin-bottom:.7rem">Locations</h1>'
-            f'<p class="lede" style="margin-bottom:1.6rem">Each page lists what is taught there.</p>'
-            f'<div class="lcards">{cards}</div></div>')
+    shown = [l for l in LOCS if l["id"] not in UNLISTED_STUDIOS]
+    cards = []
+    for l in shown:
+        src = studio_photo(l); addr = loc_addr(l); url = f"/locations/{slugify(l['name'])}/"
+        img = (f'<img src="{src}" alt="{E(studio_alt(l))}" loading="lazy" decoding="async">' if src
+               else '<div class="ph" aria-hidden="true"></div>')
+        is_open = l["status"] == "open"
+        n = len(loc_courses(l))
+        cards.append(
+            f'<article class="scard"><a class="scard-ph" href="{url}" tabindex="-1" aria-hidden="true">{img}</a>'
+            f'<div class="scard-bd"><p class="scard-k">{"Now enrolling" if is_open else "Coming soon"} &middot; {E(l["region"])}</p>'
+            f'<h3><a href="{url}">{E(l["name"])}</a></h3>'
+            + (f'<p class="scard-a">{E(addr)}<br><a href="tel:+1{re.sub(r"\D", "", l.get("phone") or SITE["phone"])}">'
+               f'{E(l.get("phone") or SITE["phone"])}</a></p>' if addr else "")
+            + (f'<p>{"All " + str(n) if n == len(COURSES) else str(n)} courses, in small groups or one-to-one.</p>' if is_open
+               else '<p>Join the waiting list.</p>')
+            + f'<div class="phero-act"><a class="btn btn-p" href="{url}">See the studio</a>'
+              f'<a class="btn btn-o" href="{SITE["booking"]}" rel="noopener">Book a tour</a></div></div></article>')
+    regs = []
+    for r in REGIONS:
+        st = next((x for x in LOCS if x["id"] == r["studio"]), None)
+        if r.get("popups"):
+            note = "Studio and pop-ups" if r.get("inside") else "Pop-ups"
+        elif r.get("inside") and st:
+            note = f"{st['name']} studio"
+        else:
+            note = "Start with the theory now"
+        regs.append(f'<a class="rcard" href="{region_path(r)}"><span class="rcard-k">{E(r["region"])}</span>'
+                    f'<b>{E(r["title"])}</b><span class="rcard-n">{E(note)}</span></a>')
+    names = " and ".join(E(l["name"]) for l in shown if l["status"] == "open")
+    body = (page_hero("Where we teach", "Two studios, and pop-ups coming closer to you",
+                      f"Train at our studios in {names}. Further away? Enrol now, start with the theory, "
+                      f"and do the hands-on at a pop-up once local dates are set.",
+                      '<a class="btn btn-p" href="#studios">See the studios</a>'
+                      '<a class="btn btn-o" href="#popups">Find a pop-up</a>')
+            + f'<section class="lsec" id="studios"><div class="wrap"><h2>Our studios</h2>'
+              f'<div class="scards">{"".join(cards)}</div></div></section>'
+            + f'<section class="lsec lsec-alt" id="popups"><div class="wrap"><h2>Pop-ups across Ontario</h2>'
+              f'<p class="lede">Hands-on training at local salons. Pick your area to see what\'s open, '
+              f'or ask us to bring a pop-up to you.</p><div class="rcards">{"".join(regs)}</div>'
+              f'<p class="lsec-more"><a href="/areas-served/">Every town we serve</a></p></div></section>'
+            + '<section class="cta-band"><div class="wrap"><div><h2>Don\'t see your city?</h2>'
+              '<p>Tell us where you are and we\'ll look at a pop-up near you. Own a salon? Suggest yourself as a host.</p></div>'
+              '<div class="phero-act"><a class="btn" href="/contact/?popup=My%20area#ask">Request a pop-up</a>'
+              '<a class="btn btn-line" href="/contact/?host=My%20area#ask">Suggest a host</a></div></div></section>')
+    return ("/locations/", f"Where We Teach: Studios & Pop-ups | {SITE['short']}",
+            f"Our studios in {', '.join(l['name'] for l in shown if l['status']=='open')}, "
+            f"plus pop-ups across Ontario.", body)
 
 def page_location(l):
     cs = loc_courses(l); addr = loc_addr(l)
