@@ -8,7 +8,7 @@ import { BOOKING_PREFIX, handleBooking } from "./booking.js";
 import bookingConfig from "./booking-config.json";
 import classes from "./classes.json";
 import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook, health } from "./stripe.js";
-import { BF_PATH, saleOpen } from "./blackfriday.js";
+import { BF_PATH } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
 import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
 import { loadLive, classesPage, isRegionPage } from "./workshops.js";
@@ -252,11 +252,11 @@ export default {
       return fail(404, "No such endpoint");
     }
 
-    /* The Black Friday page outlives the sale only as a pointer to the
-       courses: after it ends nobody lands on offers that cannot be bought.
-       (A person who paid comes back to it with ?paid=, and still sees it.) */
-    if ((path === BF_PATH || path === BF_PATH.slice(0, -1)) && !saleOpen(prices) && !url.searchParams.has("paid")) {
-      return Response.redirect(url.origin + base + "/courses/", 302);
+    /* Black Friday 2026 is over (it ended December 2, and its last workshop
+       ran December 15). Old links and posts land on the dated workshops
+       instead, for good; the query string rides along (utm tags, ?paid=). */
+    if (path === BF_PATH.slice(0, -1) || path.startsWith(BF_PATH)) {
+      return Response.redirect(url.origin + base + "/classes/" + url.search, 301);
     }
 
     /* /classes/ and the regional pages with the live workshops (workshops.js). */

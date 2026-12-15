@@ -87,7 +87,7 @@ export async function ensureTable(db) {
   return ready;
 }
 
-/* A dated workshop someone paid for (Black Friday, blackfriday.js): one
+/* A dated workshop someone paid for (a prescheduled workshop, blackfriday.js): one
    session at a fixed time, booked as soon as the payment is in. Students in
    the same workshop share a row's start, end and room, so the engine counts
    them as one session and keeps the room for it. Written once per student

@@ -348,7 +348,7 @@ OPEN = [l for l in LOCS if l["status"] == "open"]
 # ---------------------------------------------------------------- shell
 # Pages with nothing on them for a search engine: kept out of the index and
 # out of the sitemap.
-NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/", "/black-friday/"}
+NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/"}
 
 # Redesign (Julia, 15 Dec 2026): Locations and Areas Served are one "Where we
 # teach" page (studios plus the pop-up regions); /areas-served/ stays, linked
@@ -1842,8 +1842,6 @@ def page_test_purchase():
     studios = "".join(f'<option value="{E(l["id"])}">{E(l["name"])}</option>' for l in OPEN)
     bf_opts = "".join(f'<option value="{E(o["id"])}">{E(o["title"])}, {E(_class_when(o)[0])}, '
                       f'{E(_LOC_BY_ID[o["locations"][0]]["name"])} ({money(o["price"])})</option>' for o in class_offers())
-    bf_opts += "".join(f'<option value="{E(o["id"])}">{E(o["title"])}, {E(_bf_when(o)[0])} ({money(o["price"])})</option>'
-                       for o in BF["offers"])
     return ("/account/test-purchase/", f"Test purchase (staff) | {SITE['short']}",
       "Staff tool: see what a student sees after paying, without a payment.",
       f"""<div class="wrap pad"><div class="sch"><div class="card" id="tp">
@@ -1881,40 +1879,7 @@ def page_test_purchase():
       </div></div></div>
       <script src="/test-purchase.js" defer></script>""")
 
-# ---------------------------------------------------------------- Black Friday 2026
-# Five dated workshops at a fixed price (content/black-friday.json; Kalleigh
-# 23 Nov, Vagisha 24 Nov). Temporary: the Worker sends /black-friday/ to the
-# courses page once the sale ends (worker/blackfriday.js). The site-wide bar
-# is the promo bar now (promo_banner); the page stays for the paid-workshop
-# confirmations until the last workshop on December 15.
-BF = json.load(open(os.path.join(ROOT, "content", "black-friday.json"), encoding="utf-8"))
 _BY_ID = {c["id"]: c for c in COURSES}
-for _o in BF["offers"]:
-    _c = _BY_ID.get(_o["courseId"])
-    if not _c:
-        raise SystemExit(f"black-friday.json: {_o['id']} names a course that is not in the catalogue: {_o['courseId']}")
-    # "50% off" has to be true against the regular catalogue price
-    # (Competition Act: a sale price compared with the ordinary price).
-    if _o.get("half") and _o["price"] * 2 != _c["price"]:
-        raise SystemExit(f"black-friday.json: {_o['id']} says 50% off, but {money(_o['price'])} is not half of "
-                         f"{_c['name']}'s regular {money(_c['price'])}")
-BF_LOCS = [l for l in LOCS if l["id"] in BF["locations"]]
-
-def _bf_when(o):
-    d = datetime.date.fromisoformat(o["date"])
-    clock = lambda hm: f"{int(hm[:2]) % 12 or 12}:{hm[3:]} {'am' if int(hm[:2]) < 12 else 'pm'}"
-    hrs = (int(o["end"][:2]) * 60 + int(o["end"][3:]) - int(o["start"][:2]) * 60 - int(o["start"][3:])) / 60
-    return (d.strftime("%A, %B ") + str(d.day), f"{clock(o['start'])} to {clock(o['end'])}",
-            (f"{hrs:g}-hour workshop"))
-
-def _bf_range():
-    """'December 8 to 15', from the first and last workshop dates, so the banner
-    and the page description can never disagree with the cards."""
-    ds = sorted(datetime.date.fromisoformat(o["date"]) for o in BF["offers"])
-    a, b = ds[0], ds[-1]
-    if a == b: return a.strftime("%B ") + str(a.day)
-    tail = str(b.day) if a.month == b.month else b.strftime("%B ") + str(b.day)
-    return a.strftime("%B ") + str(a.day) + " to " + tail
 
 # ---------------------------------------------------------------- 12 days of Christmas
 # The two deals of Kalleigh's 12 days that are not dated workshops
@@ -2017,13 +1982,24 @@ def promo_lines():
     listed = [l for l in OPEN if l["id"] not in UNLISTED_STUDIOS]
     studios = and_list(l["name"] for l in listed)
     PROMO_CLASSES = promo_classes()
+    # In the order a visitor from social asks (Jules, 15 Dec 2026): is NAE
+    # real, how does it work, then book. The founding year is Jules's (2019).
+    # No students-trained count and no review rating until each has a source.
+    # The "how it works" line uses the home page's wording (page_home).
     return [
+        ("Training beauty pros in Ontario since 2019, with instructors who work in their subject every day.", "Meet the team", "/our-team/"),
         (f"{len(listed)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
-        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", PROMO_CLASSES),
-        ("Every course finishes with a certificate of completion. Kits are always optional.", "See the courses", PROMO_CLASSES),
-        ("Taught by instructors who work in their subject every day.", "Meet the team", "/our-team/"),
+        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", "/courses/"),
+        ("How it works: start with the theory, train hands-on with your trainer beside you, finish with a certificate of completion.", "See class dates", PROMO_CLASSES),
+        ("Kits are always optional, never part of the course fee.", "See the courses", "/courses/"),
         (f"Not sure which course fits? Talk to us: {TEL}.", "Book a call", SITE["booking"]),
     ]
+
+def promo_id(text):
+    """A short, stable name for a banner line in analytics (GA4 promotion_id):
+       its first words, so a reworded line reads as a new one."""
+    words = re.sub(r"<[^>]+>|&[a-z]+;", " ", text).lower()
+    return "-".join(re.findall(r"[a-z0-9]+", words)[:5])
 
 def promo_banner(path):
     if path.startswith("/account/"):
@@ -2033,7 +2009,7 @@ def promo_banner(path):
     lines = [l + ("", "") for l in promo_lines()]
     lines = holiday_lines() + lines
     items = "".join(
-        f'<p class="promo-i"{"" if i == 0 else " hidden"}'
+        f'<p class="promo-i" data-pid="{E(promo_id(text))}"{"" if i == 0 else " hidden"}'
         + (f' data-from="{E(a)}" data-to="{E(b)}"' if a else "") + f'>{text} '
         f'<a href="{E(href)}"{" rel=\"noopener\"" if href.startswith("http") else ""}>{E(cta)}</a></p>'
         for i, (text, cta, href, a, b) in enumerate(lines))
@@ -2043,54 +2019,22 @@ def promo_banner(path):
             f'</div></div>'
             '<script>(function(){var b=document.currentScript.previousElementSibling,now=new Date().toISOString();'
             'b.querySelectorAll(".promo-i[data-to]").forEach(function(p){if(p.getAttribute("data-to")<=now||p.getAttribute("data-from")>now)p.remove();});'
-            'var it=b.querySelectorAll(".promo-i"),btn=b.querySelector(".promo-p"),n=0,held=false,off=false;'
-            'it.forEach(function(p,i){p.hidden=i>0;});'
+            'var it=b.querySelectorAll(".promo-i"),btn=b.querySelector(".promo-p"),n=0,held=false,off=false,seen={};'
+            # GA4 promotion events (gtag is in the head when GA4 is on): each line
+            # once per page view when it shows, and a click on its link.
+            'function ga(e,p){if(typeof gtag==="function")gtag("event",e,{promotion_id:p.getAttribute("data-pid"),promotion_name:p.getAttribute("data-pid"),'
+            'creative_slot:String([].indexOf.call(it,p))});}'
+            'function shown(p){var k=p.getAttribute("data-pid");if(!seen[k]){seen[k]=1;ga("view_promotion",p);}}'
+            'it.forEach(function(p,i){p.hidden=i>0;var a=p.querySelector("a");if(a)a.addEventListener("click",function(){ga("select_promotion",p);});});'
+            'if(it.length)shown(it[0]);'
             'if(it.length<2||matchMedia("(prefers-reduced-motion: reduce)").matches){btn.remove();return;}'
-            'function go(){if(held||off||document.hidden)return;it[n].hidden=true;n=(n+1)%it.length;it[n].hidden=false;}'
+            'function go(){if(held||off||document.hidden)return;it[n].hidden=true;n=(n+1)%it.length;it[n].hidden=false;shown(it[n]);}'
             'setInterval(go,10000);'
             'b.addEventListener("mouseenter",function(){held=true});b.addEventListener("mouseleave",function(){held=false});'
             'b.addEventListener("focusin",function(){held=true});b.addEventListener("focusout",function(){held=false});'
             'btn.addEventListener("click",function(){off=!off;btn.setAttribute("aria-pressed",off);'
             'btn.setAttribute("aria-label",off?"Play messages":"Pause messages");btn.innerHTML=off?"&#9654;":"&#10074;&#10074;";});'
             '})();</script>\n')
-
-def page_black_friday():
-    studios = "".join(f'<option value="{E(l["id"])}">{E(l["name"])}</option>' for l in BF_LOCS)
-    cards = []
-    for o in sorted(BF["offers"], key=lambda o: (o["date"], o["start"])):
-        c = _BY_ID[o["courseId"]]
-        day, time, length = _bf_when(o)
-        deal = (f'<p class="bf-was">Regular {money(c["price"])} &middot; <strong>50% off</strong></p>' if o.get("half")
-                else '<p class="bf-was">Black Friday price</p>')
-        kit = (f'<label class="agree"><input type="checkbox" data-kit><span>Add the kit '
-               f'(+{money(c["kitCost"])}, yours to keep)</span></label>') if c.get("hasKit") and c.get("kitCost") and o.get("kit", True) else ""
-        cards.append(f"""<article class="card bf-card" data-offer="{E(o['id'])}">
-        <p class="bf-date">{E(day)}</p>
-        <h2>{E(o['title'])}</h2>
-        <p class="bf-time">{E(time)} &middot; {E(length)}</p>
-        <p class="bf-price"><b class="tnum">{money(o['price'])}</b> <span>+ HST</span></p>{deal}
-        <label class="fld"><span>Studio</span><select data-studio>{studios}</select></label>
-        {kit}
-        <button class="btn btn-p bf-go" type="button" data-go>Reserve My Spot</button>
-        <a class="bf-more" href="/courses/{E(c['slug'])}/">About this course</a>
-      </article>""")
-    return ("/black-friday/", f"Black Friday Workshops | {SITE['short']}",
-      f"Black Friday at NAE: hands-on workshops, up to 50% off, in Richmond Hill and St. Catharines, {_bf_range()}. On sale until {BF['endsText']}.",
-      f"""<div class="wrap pad" id="bf">
-      <p class="eyebrow">Black Friday</p>
-      <h1>Black Friday Workshops</h1>
-      <p class="lede">Hands-on workshops in small groups, up to 50% off, in Richmond Hill or St. Catharines. Pick your workshop and studio, pay online, and your spot is booked. On sale until {E(BF['endsText'])}.</p>
-      <p class="co-msg" data-msg hidden></p>
-      <div class="bf-grid">{''.join(cards)}</div>
-      <div class="card bf-code">
-        <h2>Looking for a different course?</h2>
-        <p>Use code <strong>BF20</strong> at checkout for 20% off your first course of $200 or more, until {E(BF['endsText'])}. The code isn't valid on the workshops above.</p>
-        <a class="btn" href="/courses/">Browse Courses</a>
-      </div>
-      <p class="fine">Prices are per person, plus HST. Kits are optional and priced separately. A certificate of completion is issued when you finish.
-        Questions? Call {TEL} or email {E(SITE['email'])}.</p>
-      </div>
-      <script src="/blackfriday.js" defer></script>""")
 
 # ---------------------------------------------------------------- upcoming classes
 # Dated classes from content/classes.json (Kalleigh's schedule, Dec 2026): the
@@ -2182,6 +2126,13 @@ def page_classes():
       <p class="eyebrow">Prescheduled workshops</p>
       <h1>Upcoming Classes</h1>
       <p class="lede">Hands-on prescheduled workshops in small groups. Pick your workshop, pay online, and your spot is booked.</p>
+      <ol class="steps" id="how" aria-label="How it works" style="margin:1.6rem 0 .4rem;padding:0">
+        <li><h2 class="h4">Pick a date</h2><p>Choose a workshop and studio below.</p></li>
+        <li><h2 class="h4">Pay securely online</h2><p>Your spot is booked and confirmed by email.</p></li>
+        <li><h2 class="h4">Train hands-on</h2><p>In a small group, with your trainer beside you.</p></li>
+        <li><h2 class="h4">Get your certificate</h2><p>A certificate of completion when you finish. Kits are optional.</p></li>
+      </ol>
+      <p class="fine">Questions first? <a href="{E(SITE['booking'])}" rel="noopener">Book a call</a> or call {TEL}.</p>
       <p class="co-msg" data-msg hidden></p>
       {holiday_block()}
       {listing}
@@ -2797,10 +2748,6 @@ def write_checkout_prices():
         json.dump({"currency": "CAD", "cap": CAP_PRICE, "courses": out, "studios": studios,
                    "seller": seller, "refundPolicy": refund_policy(),
                    "booking": SITE["booking"], "site": SITE["domain"],
-                   # Black Friday offers (worker/blackfriday.js): the price is decided here.
-                   "blackFriday": {"ends": BF["ends"], "offers": [
-                       {k: o[k] for k in ("id", "courseId", "title", "date", "start", "end", "price")}
-                       | {"locations": BF["locations"], "kit": o.get("kit", True)} for o in BF["offers"]]},
                    # Prescheduled workshops: the dated classes on /classes/ at Kalleigh's
                    # promo price, each on sale until it starts (worker/blackfriday.js).
                    "workshops": class_offers(),
@@ -2826,7 +2773,7 @@ def write_booking_config():
 
 # ---------------------------------------------------------------- build
 PAGES = [page_home(), page_courses(), page_locations(), page_areas(), page_contact(), page_team(),
-         page_account(), page_test_purchase(), page_book(), page_black_friday(), page_classes()]
+         page_account(), page_test_purchase(), page_book(), page_classes()]
 PAGES += [page_profile(x) for x in PEOPLE]
 PAGES += [page_location(l) for l in LOCS]
 PAGES += [page_course(c) for c in COURSES]

@@ -120,7 +120,7 @@ const itemsFromTag = (s) => String(s || "").split("|").filter(Boolean).map((p) =
 });
 
 /* POST /api/checkout/session { courseId, withKit, locationId, returnPath }
-   or, for a Black Friday workshop, { offer, locationId, withKit }
+   or, for a prescheduled workshop, { offer, locationId, withKit }
    -> { url } of Stripe's hosted payment page. */
 export async function createSession(request, env, quote, origin, catalogue = {}, { secondCourse = false, email = null } = {}) {
   let body;
@@ -178,8 +178,9 @@ export async function createSession(request, env, quote, origin, catalogue = {},
        Stripe dashboard (Product catalogue > Coupons), so an offer such as
        "$100 off" is honoured without changing a price here. HST is charged
        on the price after the discount. */
-    /* Not on a Black Friday workshop: its price is already the offer, and
-       BF20 is "not applicable on the above packages" (Vagisha, 24 Nov). */
+    /* Not on a prescheduled workshop: its price is already the promo price
+       (the rule Black Friday set: codes were "not applicable on the above
+       packages", Vagisha, 24 Nov). */
     /* Nor on a second course: its 20% is instead of a code, not on top. */
     /* Nor on a 12 days of Christmas price: deals don't stack. */
     allow_promotion_codes: !offerId && !meta.second_course && !meta.deal,
@@ -280,7 +281,7 @@ function saleFrom(s, catalogue) {
   const cd = s.customer_details || {};
   const course = (catalogue.courses || {})[md.course_id || ""] || {};
   const money = (c) => (c == null ? null : c / 100);
-  /* A Black Friday workshop: named as the workshop, not the full course it
+  /* A prescheduled workshop: named as the workshop, not the full course it
      belongs to, and carrying its date for the booking and the email. */
   const offer = md.offer ? findOffer(catalogue, md.offer) : null;
   const studio = ((catalogue.studios || {})[md.location_id || ""] || {}).name || "";

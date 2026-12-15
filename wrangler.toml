@@ -19,8 +19,8 @@ not_found_handling = "404-page"
 # opened and died instantly, and the only symptom was a generic apology.
 # Assets still win for everything else, so pages keep being served straight
 # from the asset store without waking the Worker.
-# /black-friday/ too, so the Worker can send it to /courses/ once the sale
-# ends (worker/blackfriday.js) without a deploy on the day.
+# /black-friday/ too: the sale is over and the Worker sends it to /classes/
+# with a 301 (worker/index.js); there is no page behind it any more.
 # /classes/ too: the Worker swaps in the live list of prescheduled workshops,
 # which staff edit in the apps (worker/workshops.js).
 # The regional pages too (build.py REGIONS), which list the same workshops for

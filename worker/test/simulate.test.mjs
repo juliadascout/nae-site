@@ -73,13 +73,13 @@ check('that page reads it as paid, from our record, flagged as a test', back.pai
    check the post-payment flow before the workshop runs). */
 {
   const realNow = Date.now;
-  Date.now = () => Date.parse('2026-12-06T15:00:00Z');
-  const r = await call({ ...BODY, courseId: undefined, offer: 'bf-microderm', withKit: false, locationId: 'loc-stc' });
+  Date.now = () => Date.parse('2026-12-12T15:00:00Z');
+  const r = await call({ ...BODY, courseId: undefined, offer: 'cls-2026-12-11-microderm-stc', withKit: false, locationId: 'loc-stc' });
   const w = await r.json();
   await Promise.all(waits); waits = [];
   Date.now = realNow;
   const e = await env.ENROLMENTS.prepare('SELECT * FROM enrolments WHERE stripe_session_id = ?').bind(w.sessionId || '').first();
-  check('a prescheduled workshop can be test-purchased after its sale ended', r.status === 200 && w.ok && e?.course_name === 'Microdermabrasion (Prescheduled workshop)', JSON.stringify(w) + ' ' + e?.course_name);
+  check('a prescheduled workshop can be test-purchased after its sale ended', r.status === 200 && w.ok && e?.course_name === 'Microdermabrasion & Facial Training (Prescheduled workshop)', JSON.stringify(w) + ' ' + e?.course_name);
   await env.ENROLMENTS.prepare('DELETE FROM enrolments WHERE stripe_session_id = ?').bind(w.sessionId || '').run();
 }
 
