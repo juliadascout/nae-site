@@ -1,4 +1,5 @@
 import { findSlots, checkPlan, roomsFor, toMin, fromMin } from "./booking-engine.js";
+import { recordedEnrolment } from "./recorded.js";
 
 /* Booking course sessions, for a student who has paid for the course.
 
@@ -142,12 +143,14 @@ async function whoIs(request, env) {
   }
 }
 
+/* Paid online with this address, or paid in person and recorded by the team
+   in the apps under any of the student's addresses (recorded.js). */
 async function enrolled(db, email, courseId) {
   const r = await db.prepare(
     `SELECT 1 FROM enrolments WHERE lower(payer_email) = ? AND course_id = ?
        AND provider <> 'paypal' AND stage = 'paid' LIMIT 1`,
   ).bind(email, courseId).first();
-  return !!r;
+  return !!r || recordedEnrolment(db, email, courseId);
 }
 
 /* Every live booking, one per session: students in the same session are
