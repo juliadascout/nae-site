@@ -117,7 +117,7 @@
     "crs-grand-master-hair-extensions": {
       "slug": "grand-master-hair-extensions",
       "name": "Grand Master Hair Extensions",
-      "price": 2000,
+      "price": 1999,
       "kitCost": 500,
       "hasKit": true,
       "capAck": false
@@ -221,7 +221,7 @@
     "crs-master-brow": {
       "slug": "master-brow",
       "name": "Master Brow",
-      "price": 2000,
+      "price": 1999,
       "kitCost": 650,
       "hasKit": true,
       "capAck": false
@@ -277,7 +277,7 @@
     "crs-grand-master-nail-technician-acrylic-gel-tips": {
       "slug": "grand-master-nail-technician-acrylic-gel-tips",
       "name": "Grand Master Nail Technician (Acrylic, Gel, Tips)",
-      "price": 2000,
+      "price": 1999,
       "kitCost": 800,
       "hasKit": true,
       "capAck": false
