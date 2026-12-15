@@ -1357,7 +1357,8 @@ def page_home():
     tiles = "".join(
         f'<a class="tile" href="/courses/#{k}"><p class="mono">{len(subs[k])} course'
         f'{"" if len(subs[k])==1 else "s"}</p>'
-        f'<h3>{E(label)}</h3><p>From {money(min(c["price"] for c in subs[k]))}</p></a>'
+        f'<h3>{E(label)}</h3><p>From {money(min(c["price"] for c in subs[k]))}</p>'
+        + (f'<p class="tile-b">{E(BLURB[k])}</p>' if BLURB.get(k) else "") + '</a>'
         for k, label in SUBJECTS if subs.get(k))
     # Julia, 7 Dec 2026: NAE is moving to pop-ups at the instructors' own salons,
     # so the home page lists only St. Catharines and Richmond Hill. The other
@@ -1399,6 +1400,7 @@ def page_home():
 {video_card(_video(home=True), '<div class="wrap pad"><div class="card c-video">{}</div></div>')}
 <div class="wrap pad"><p class="eyebrow">Where we teach</p>
   <h2 style="margin-bottom:1.4rem">Our studios</h2><div class="lcards">{locs}</div></div>
+{home_faq(home_open)}
 <div class="wrap pad"><div class="cta"><div><strong>Not sure which course fits?</strong>
   <span>Book a call with our team, or send us a question and we will get back to you.</span></div>
   <div class="ctab"><a class="btn btn-p" href="{SITE['booking']}" rel="noopener">Book a call</a>
@@ -1411,6 +1413,42 @@ def page_home():
         desc = (f"Hands-on beauty and esthetics training across {len(OPEN)} Ontario studios. "
                 f"{len(COURSES)} courses, optional kits, certificate of completion.")
     return ("/", f"Beauty Courses in Ontario | {SITE['short']}", desc, body)
+
+def home_faq(open_locs):
+    """Common questions on the home page. Every answer restates something the
+       site already says elsewhere (course pages, area pages, booking card), so
+       the home page explains the basics without making a new claim."""
+    studios = and_list(l["name"] for l in open_locs)
+    qs = [("Do I need experience?",
+           "No, most courses start from the beginning. A few advanced courses ask you to finish another "
+           "course first, and each course page says so."),
+          ("Where do I train?",
+           f"At our studios in {studios}, and at pop-ups hosted at local salons as we add them. "
+           "Training dates are set directly with your trainer."),
+          ("How long is a course?",
+           f"Between {hours_span().replace('&ndash;', ' and ')} hours of hands-on instruction, depending on the course. "
+           "Each course page lists its hours and how many sessions they are spread across."),
+          ("Are kits included?",
+           "No. Kits are optional and priced separately from the course fee, and the course price is the same without one."),
+          ("What do I get at the end?",
+           f"A certificate of completion from {SITE['legal']}, issued once you have finished the practical hours "
+           "and the assessment."),
+          ("How do I pay?",
+           "Most courses can be bought online from the course page. You can also book a call and we will take you "
+           "through it. Prices exclude HST."),
+          ("If I pay now, when do I train?",
+           "Book your training dates within two weeks of payment. You can start the theory as soon as you enrol."),
+          ("Can I talk to someone first?",
+           f"Yes. Book a 15-minute call, phone {SITE['phone']}, or send us a question from the Contact page.")]
+    items = "".join(
+        f'<details{" open" if i == 0 else ""} itemscope itemprop="mainEntity" itemtype="https://schema.org/Question">'
+        f'<summary itemprop="name">{E(q)}</summary>'
+        f'<div itemscope itemprop="acceptedAnswer" itemtype="https://schema.org/Answer">'
+        f'<p itemprop="text">{E(a)}</p></div></details>'
+        for i, (q, a) in enumerate(qs))
+    return (f'<div class="wrap pad" itemscope itemtype="https://schema.org/FAQPage">'
+            f'<p class="eyebrow">Before you enrol</p><h2 style="margin-bottom:1rem">Common questions</h2>'
+            f'<div class="faq">{items}</div></div>')
 
 def subject_sentence():
     """'lash, brow, hair extensions, skin, nails, hair removal and makeup' - every
