@@ -2322,7 +2322,7 @@ def holiday_lines():
     for label, ds in labelled.items():
         saved = sorted({_BY_ID[d["courseId"]]["price"] - d["price"] for d in ds})
         span = money(saved[0]) if len(saved) == 1 else f"{money(saved[0])} to {money(saved[-1])}"
-        text = f"{label}: save {span} on hands-on courses, until {ds[0]['endsText']}."
+        text = f"{label}: save {span} on {len(ds)} courses, until {ds[0]['endsText']}."
         out.insert(0, (text, "See the sale", promo_classes(), min(d["starts"] for d in ds), max(d["ends"] for d in ds)))
     return out
 
@@ -2334,7 +2334,8 @@ def holiday_block():
             c = _BY_ID[d["courseId"]]
             body = (f'<h2>{E(c["name"])}</h2><p class="bf-price"><b class="tnum">{money(d["price"])}</b> <span>+ HST</span></p>'
                     f'<p class="bf-was">Regular {money(c["price"])}</p>'
-                    f'<a class="btn btn-p" href="/courses/{E(c["slug"])}/">Enrol now</a>')
+                    + (f'<p class="bf-note">Book your own dates, or pick a dated workshop below.</p>' if d.get("label") else "")
+                    + f'<a class="btn btn-p" href="/courses/{E(c["slug"])}/">Enrol now</a>')
         else:
             body = (f'<h2>{money(d["off"])} off every course</h2>'
                     f'<p class="bf-was">Taken off the course fee at checkout. Kits are priced as usual.</p>'
@@ -2353,7 +2354,9 @@ def holiday_block():
             # A group whose deals are all over goes with its heading.
             'document.querySelectorAll("[data-xmas]").forEach(function(g){if(!g.children.length){'
             'var h=g.previousElementSibling;if(h&&h.hasAttribute("data-xmas-h"))h.remove();g.remove();}});})();</script>'
-            '<h2 class="sch-h">Prescheduled workshops</h2>')
+            '<h2 class="sch-h">Prescheduled workshops</h2>'
+            '<p class="fine">Each dated workshop has its own price for that date, which can differ from the sale price above. '
+            'Checkout charges exactly the price on the card you choose.</p>')
 
 # ---------------------------------------------------------------- promo bar
 # The bar above the header (replaced the Black Friday bar, Dec 2026). People who
@@ -2489,7 +2492,7 @@ def class_cards(classes, empty="No dated classes are open right now. New dates a
             kit = (f'<label class="agree"><input type="checkbox" data-kit><span>Add the kit '
                    f'(+{money(c["kitCost"])}, yours to keep)</span></label>') if c.get("hasKit") and c.get("kitCost") else ""
             buy = f"""<p class="bf-price"><b class="tnum">{money(o['price'])}</b> <span>+ HST</span></p>
-        <p class="bf-was">Regular {money(c['price'])}</p>
+        <p class="bf-was">Workshop price for this date &middot; regular {money(c['price'])}</p>
         <input type="hidden" data-studio value="{E(k['studio'])}">
         {kit}
         <button class="btn btn-p bf-go" type="button" data-go>Reserve My Spot</button>
