@@ -348,7 +348,7 @@ OPEN = [l for l in LOCS if l["status"] == "open"]
 # ---------------------------------------------------------------- shell
 # Pages with nothing on them for a search engine: kept out of the index and
 # out of the sitemap.
-NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/"}
+NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/", "/careers/apply/", "/careers/apply/indeed/"}
 
 # Redesign (Julia, 15 Dec 2026): Locations and Areas Served are one "Where we
 # teach" page (studios plus the pop-up regions); /areas-served/ stays, linked
@@ -654,7 +654,7 @@ def shell(title, desc, path, body, canonical=None):
   <div><span style="color:var(--ink);font-weight:700">{E(SITE['legal'])}</span><br>
     <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a> &nbsp;&middot;&nbsp;
     <a href="mailto:{E(SITE['email'])}">{E(SITE['email'])}</a><br>
-    <a href="{SITE['booking']}" rel="noopener">Book a Call or Tour</a>{legacy_line}</div>
+    <a href="{SITE['booking']}" rel="noopener">Book a Call or Tour</a> &nbsp;&middot;&nbsp; <a href="/careers/">Careers</a>{legacy_line}</div>
   <div>{open_names}</div>
   <div>Kits are optional and priced separately.<br>Certificate of completion issued on every course.</div>
   {social_links()}
@@ -968,6 +968,10 @@ def course_desc(c, at):
 
 PAGES = []   # (path, title, description, body)
 
+def course_figure(c):
+    src, alt = course_photo(c)
+    return (f'<figure class="c-photo"><img src="{src}" alt="{E(alt)}" decoding="async"></figure>' if src else "")
+
 def page_course(c):
     at = [l for l in OPEN if any(x["id"]==c["id"] for x in loc_courses(l))]
     sessions = (c["duration"].split("/")[1].strip() if "/" in c["duration"] else "set with your trainer")
@@ -1064,7 +1068,7 @@ def page_course(c):
     body = f"""<div class="wrap pad">
 <p class="bcrumb"><a href="/courses/">Courses</a><span>/</span><span>{E(c['name'])}</span></p>
 <div class="two"><div class="stack">
-  <div class="card c-intro"><a class="chip" href="/courses/#{c['subject']}">{E(SUBJECT_LABEL[c['subject']])}</a>
+  <div class="card c-intro">{course_figure(c)}<a class="chip" href="/courses/#{c['subject']}">{E(SUBJECT_LABEL[c['subject']])}</a>
     <h1 style="margin:.7rem 0 .8rem">{E(c['name'])}</h1>
     <p class="lede">{E(c['lede'])} The programme runs {E(c['duration'].replace(' / ',' across '))}, scheduled around your availability.</p>
     {skills_html}</div>
@@ -1510,6 +1514,20 @@ def subject_photo(k):
     v = v if isinstance(v, dict) else {}
     return media_url(v.get("photo")), (v.get("alt") or "")
 
+NO_PHOTO_FALLBACK = {"crs-spray-tan", "crs-relaxation-massage"}   # the body photo is teeth whitening
+
+def course_photo(c):
+    """A course's own class photo (content/media.json "course_photos"), else
+       its subject's, as (src, alt); (None, "") when neither fits."""
+    v = _section("course_photos").get(c["id"])
+    v = v if isinstance(v, dict) else {}
+    src = media_url(v.get("photo"))
+    if src:
+        return src, (v.get("alt") or c["name"])
+    if c["id"] in NO_PHOTO_FALLBACK:
+        return None, ""
+    return subject_photo(c["subject"])
+
 def page_hero(kicker, title, lede, actions):
     """The intro video across the page with the headline on a white card over
        it, as naeinc.ca opens (Kalleigh, 15 Dec 2026). Without the video it is
@@ -1536,7 +1554,9 @@ def ccard(c):
            else ("Kit options optional" if c["hasKit"] else "No kit needed"))
     master = "Master" in c["name"]
     tag = '<span class="ccard-tag">Master level</span>' if master else ""
-    return (f'<a class="ccard{" ccard-m" if master else ""}" href="/courses/{c["slug"]}/">{tag}'
+    src, alt = course_photo(c)
+    pic = (f'<img class="ccard-img" src="{src}" alt="{E(alt)}" loading="lazy" decoding="async">' if src else "")
+    return (f'<a class="ccard{" ccard-m" if master else ""}{" ccard-p" if src else ""}" href="/courses/{c["slug"]}/">{pic}{tag}'
             f'<h3>{E(c["name"])}</h3><p>{E(c["duration"])}</p>'
             f'<span class="ccard-f"><b class="tnum">{money(c["price"])}</b><small>{kit}</small></span></a>')
 
@@ -1933,6 +1953,221 @@ def page_scholarship():
       </div>
       </div></div>
       <script src="/scholarship.js" defer></script>""")
+
+# ---------------------------------------------------------------- careers
+# Careers (16 Dec 2026, Julia): the open postings, kept in content/careers.json
+# so one can be added, changed or taken down (open: false) without touching
+# code, and the instructor application, in two versions:
+#   /careers/apply/         somebody applying straight from the site
+#   /careers/apply/indeed/  somebody who applied on Indeed: we have their
+#                           resume and name, so the wording says so and no
+#                           resume is asked for. ?name= fills the name in.
+# The questions are the ones every candidate in the Fall 2026 round was asked
+# on the first-stage call: the course list one course at a time (the 28 Aug
+# runsheet), the hiring playbook's requirements, where and when they can teach,
+# and the contract arrangement. Every question is required. Not asked, on
+# purpose (Ontario Human Rights Code, OHRC guide on application forms): age,
+# origin, citizenship or work permits, languages, health, family, and the name
+# of the school they trained at (asked after an offer, if at all). Answers go to
+# the Worker (worker/instructors.js). Linked from the footer, not the menus.
+CAREERS = json.load(open(os.path.join(os.path.dirname(HERE), "content", "careers.json"), encoding="utf-8"))
+OPEN_POSTINGS = [p for p in CAREERS["postings"] if p.get("open")]
+for _p in CAREERS["postings"]:
+    if not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", _p["id"]):
+        raise SystemExit(f'content/careers.json: posting id {_p["id"]!r} must be lowercase words joined by hyphens')
+TEACH_LEVELS = [("now", "Now"), ("prep", "With prep"), ("learn", "Would learn"), ("no", "No")]
+TEACH_YEARS = ["Under 2 years", "2 to 5 years", "5 to 10 years", "Over 10 years"]
+TEACH_TAUGHT = ["No, not yet", "Yes, one-on-one or in a salon", "Yes, at a school or college"]
+TEACH_HOURS = ["Under 5 hours", "5 to 10 hours", "10 to 20 hours", "Over 20 hours"]
+TEACH_NOTICE = ["A few days", "About a week", "Two weeks or more"]
+TEACH_NONCOMPETE = ["No", "Yes", "Not sure"]
+PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"]
+# The diploma question is about the applicant, not NAE: compliance.ALLOW lets
+# exactly this sentence (and the posting requirement) through.
+DIPLOMA_Q = "Do you have a diploma in esthetics or cosmetology from a college, in Canada or elsewhere?"
+
+def _choice(name, label, options, kind="radio"):
+    """A question answered by one (radio) or more (checkbox) of a few options.
+       options: (value, text) pairs."""
+    opts = "".join(f'<label class="tch-opt"><input type="{kind}" name="{name}" value="{E(v)}"><span>{E(t)}</span></label>'
+                   for v, t in options)
+    return (f'<fieldset class="tch-q" id="tch-{name}"><legend>{label}</legend>'
+            f'<div class="tch-opts">{opts}</div></fieldset>')
+
+def _posting_facts(p):
+    return (f'<dl class="specs q" style="margin-top:1rem"><div><dt>Type</dt><dd>{E(p["type"])}</dd></div>'
+            f'<div><dt>Where</dt><dd>{E(p["location"])}</dd></div><div><dt>Pay</dt><dd>{E(p["pay"])}</dd></div></dl>')
+
+def _hiring_notes():
+    vacancy = f'{E(CAREERS["vacancy"])} ' if OPEN_POSTINGS else ""
+    return (f'<p class="fine">{vacancy}{E(CAREERS["ai"])} Need an accommodation to apply? '
+            f'Email <a href="mailto:{E(SITE["email"])}">{E(SITE["email"])}</a> and we will arrange it.</p>')
+
+def page_careers():
+    cards = "".join(
+        f'<article class="card"><h2 style="margin:0 0 .3rem"><a href="/careers/{E(p["id"])}/">{E(p["title"])}</a></h2>'
+        f'<p class="fine" style="margin:0 0 .5rem">{E(p["type"])} &middot; {E(p["location"])} &middot; {E(p["pay"])}</p>'
+        f'<p style="margin:0 0 .8rem">{E(p["summary"])}</p>'
+        f'<a class="btn btn-p" href="/careers/apply/?role={E(p["id"])}">Apply</a> '
+        f'<a class="btn btn-line" href="/careers/{E(p["id"])}/">Details</a></article>'
+        for p in OPEN_POSTINGS) or (
+        '<div class="card"><p>We have no openings right now. You are welcome to '
+        '<a href="/careers/apply/">send an application</a> for future classes.</p></div>')
+    return ("/careers/", f"Careers | {SITE['short']}",
+      "Teach beauty courses with NAE: part-time instructor openings at our studios.",
+      f"""<div class="wrap pad"><div class="sch">
+      <div class="card sch-intro"><p class="eyebrow">Careers</p><h1 style="margin-bottom:.6rem">Teach with us</h1>
+        <p class="lede">{E(CAREERS["intro"])}</p>
+        <h2 class="sch-h">What we look for</h2><ul>{"".join(f"<li>{E(n)}</li>" for n in CAREERS["needs"])}</ul>
+        {_hiring_notes()}</div>
+      {cards}</div></div>""")
+
+def page_posting(p):
+    return (f"/careers/{p['id']}/", f"{p['title']} | Careers | {SITE['short']}", p["summary"],
+      f"""<div class="wrap pad"><div class="sch"><div class="card sch-intro">
+        <p class="eyebrow"><a href="/careers/">Careers</a></p><h1 style="margin-bottom:.6rem">{E(p["title"])}</h1>
+        <p class="lede">{E(p["summary"])}</p>{_posting_facts(p)}
+        <h2 class="sch-h">The work</h2><ul>{"".join(f"<li>{E(w)}</li>" for w in p["work"])}</ul>
+        <h2 class="sch-h">What we look for</h2><ul>{"".join(f"<li>{E(n)}</li>" for n in CAREERS["needs"])}</ul>
+        {_hiring_notes()}
+        <a class="btn btn-p" href="/careers/apply/?role={E(p["id"])}">Apply for this role</a>
+      </div></div></div>""")
+
+def tch_thumb(c):
+    src, _ = course_photo(c)
+    return f'<img class="tch-thumb" src="{src}" alt="" loading="lazy" decoding="async">' if src else '<span class="tch-thumb" aria-hidden="true"></span>'
+
+def page_apply(indeed=False):
+    fld = _fld
+    yn = [("yes", "Yes"), ("no", "No")]
+    sel = lambda id_, label, xs, first="Choose one": (f'<label class="fld"><span>{label}</span><select id="tch-{id_}">'
+                                  + (f'<option value="">{first}</option>' if first else "")
+                                  + "".join(f'<option value="{E(v)}">{E(t)}</option>' for v, t in xs) + '</select></label>')
+    pairs = lambda xs: [(x, x) for x in xs]
+    studios = [(l["id"], l["name"]) for l in OPEN if l["id"] not in UNLISTED_STUDIOS]
+    roles = [(p["id"], p["title"]) for p in OPEN_POSTINGS] + [("general", "Any instructor role")]
+    groups = []
+    for k, label in SUBJECTS:
+        cs = [c for c in COURSES if c["subject"] == k]
+        if not cs:
+            continue
+        rows = "".join(
+            f'<div class="tch-row" role="radiogroup" aria-label="{E(c["name"])}">'
+            f'<span class="tch-name">{tch_thumb(c)}{E(c["name"])}</span><span class="tch-seg">'
+            + "".join(f'<label><input type="radio" name="c-{E(c["id"])}" value="{v}"{" checked" if v == "no" else ""}>'
+                      f'<span>{t}</span></label>' for v, t in TEACH_LEVELS)
+            + '</span></div>' for c in cs)
+        groups.append(f'<div class="tch-group"><h3>{E(label)}</h3>{rows}</div>')
+    if indeed:
+        path, title = "/careers/apply/indeed/", "Your application: next step"
+        lede = ("Thank you for applying through Indeed. We have your resume, so this covers only what it doesn't: "
+                "how to reach you, where and when you can teach, and the courses you can teach. It takes about 5 minutes, "
+                "and it replaces the routine questions we would otherwise ask on a call.")
+        resume = ""
+    else:
+        path, title = "/careers/apply/", "Apply to teach"
+        lede = ("Tell us about your training, where and when you can teach, and the courses you can teach. "
+                "It takes about 5 minutes.")
+        resume = f"""<h2 class="sch-h">Your resume</h2>
+          {fld("Link to your resume, portfolio or LinkedIn", "tch-link", "text", "url", ' maxlength="300"')}
+          <label class="agree"><input type="checkbox" id="tch-resumeByEmail"><span>I don't have a link. I will reply to
+            your confirmation email with my resume attached.</span></label>"""
+    # The link itself comes from the Worker's answer, and only when the
+    # application can teach two courses in two subjects (instructors.js).
+    book_step = ('''
+            <li data-book hidden><strong>Book a call.</strong> Pick a time that suits you for a short call with us.
+              <a class="btn btn-p" href="#" target="_blank" rel="noopener">Book a call</a></li>'''
+                 if CAREERS.get("booking") else "")
+    return (path, f"{title} | Careers | {SITE['short']}",
+      "Apply to teach beauty courses with NAE: part-time, independent contract work at our studios.",
+      f"""<div class="wrap pad"><div class="sch">
+      <div class="card sch-intro">
+        <p class="eyebrow"><a href="/careers/">Careers</a></p>
+        <h1 style="margin-bottom:.6rem">{title}</h1>
+        <p class="lede">{lede}</p>
+        <dl class="specs q" style="margin-top:1rem">
+          <div class="sch-wide"><dt>The work</dt><dd>Students do the theory online at their own pace. You answer their
+            questions in a group chat, then teach the practical in person, in blocks of up to 6 hours.</dd></div>
+          <div class="sch-wide"><dt>The arrangement</dt><dd>Part-time, independent contract work. You set your teaching
+            times with us and bill your hours.</dd></div>
+        </dl>
+      </div>
+
+      <div class="card" id="apply" data-source="{"indeed" if indeed else "site"}">
+        <p class="co-msg" data-msg hidden></p>
+        <form data-form="teach" novalidate>
+          <h2 class="sch-h">About you</h2>
+          {sel("role", "Which role are you applying for?", roles)}
+          <div class="sch-2">
+            {fld("Full name", "tch-name", "text", "name", ' required maxlength="120"')}
+            {fld("Email address", "tch-email", "email", "email", ' required maxlength="254"')}
+            {fld("Phone number", "tch-phone", "tel", "tel", ' required maxlength="40"')}
+          </div>
+          {fld("Street address, with unit first (e.g. 701-5 Concorde Pl)", "tch-street", "text", "street-address", ' required maxlength="160"')}
+          <div class="sch-3">
+            {fld("City", "tch-city", "text", "address-level2", ' required maxlength="80"')}
+            {sel("province", "Province", pairs(PROVINCES), first="").replace('<option value="ON">', '<option value="ON" selected>')}
+            {fld("Postal code", "tch-postal", "text", "postal-code", ' required maxlength="7" placeholder="A1A 1A1"')}
+          </div>
+
+          <h2 class="sch-h">Training and experience</h2>
+          {_choice("diploma", DIPLOMA_Q, yn)}
+          {fld("What did you complete, and when?", "tch-trained", "text", "", ' required maxlength="300" placeholder="e.g. Esthetics, 2-year program, 2019"')}
+          <div class="sch-2">
+            {sel("years", "How long have you worked in beauty?", pairs(TEACH_YEARS))}
+            {sel("taught", "Have you taught or trained others before?", pairs(TEACH_TAUGHT))}
+          </div>
+          <div data-if-taught hidden>{fld("Where have you taught, and for how long?", "tch-taughtWhere", "text", "", ' maxlength="300"')}</div>
+          {_choice("clients", "Have you worked on at least 30 clients?", yn)}
+
+          <h2 class="sch-h" id="tch-courses">Courses you can teach</h2>
+          <p class="sch-hint">For each course, choose <strong>Now</strong> if you could teach it tomorrow,
+            <strong>With prep</strong> if you need some lead time, or <strong>Would learn</strong> if you would
+            like to be trained in it. Leave the rest on <strong>No</strong>.</p>
+          {"".join(groups)}
+
+          <h2 class="sch-h">Where and when</h2>
+          {_choice("studios", "Which studios could you teach at?", studios, "checkbox")}
+          <div class="sch-2">
+            {sel("hours", "Hours a week you could teach", pairs(TEACH_HOURS))}
+            {sel("notice", "Notice you need for class dates", pairs(TEACH_NOTICE))}
+          </div>
+          {fld("Days or times you can't teach (write none if any time works)", "tch-unavailable", "text", "", ' required maxlength="300" placeholder="e.g. Tuesdays and Wednesdays after 3 PM"')}
+          {_choice("blocks", "Practical classes can run up to 6 hours in a day. Does that work for you?", yn)}
+
+          <h2 class="sch-h">The arrangement</h2>
+          {_choice("contractor", "This is part-time, independent contract work: you bill your hours and there are no benefits. Does that work for you?", yn)}
+          {_choice("format", "You would answer students' theory questions in a group chat and teach practicals in person. Does that work for you?", yn)}
+          {_choice("noncompete", "Does an agreement with a current employer stop you from teaching elsewhere?", pairs(TEACH_NONCOMPETE))}
+          {resume}
+
+          <label class="hp" aria-hidden="true">Leave this empty <input id="tch-website" type="text" tabindex="-1" autocomplete="off"></label>
+          <button class="btn btn-p sch-go" type="submit">Send my application</button>
+        </form>
+        <div class="tch-next" data-next hidden>
+          <h2 class="sch-h">Next steps</h2>
+          <ol class="tch-steps">{book_step}
+            <li><strong>Make your NAE account with Google.</strong> Choose the Google account with the email
+              you applied with. If we work together, we switch this same account on for teaching, so you
+              will not need another one.
+              <a class="btn-google" href="/api/auth/google/start">{GOOGLE_G}<span>Continue with Google</span></a></li>
+          </ol>
+        </div>
+        <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} instead.</p></noscript>
+        {_hiring_notes()}
+        <p class="fine">We use your answers only to consider you for teaching with NAE, and delete them after a year.
+          More in our <a href="/privacy/">privacy policy</a>.</p>
+      </div>
+      </div></div>
+      <script src="/teach.js" defer></script>""")
+
+def write_careers():
+    """The postings the Worker accepts on an application (worker/instructors.js)."""
+    with open(os.path.join(HERE, "..", "worker", "careers.json"), "w", encoding="utf-8") as f:
+        json.dump({"roles": {p["id"]: p["title"] for p in CAREERS["postings"]},
+                   "booking": CAREERS.get("booking") or "",
+                   "subjects": {c["id"]: c["subject"] for c in COURSES}}, f, indent=2)
+    return len(OPEN_POSTINGS)
 
 # ---------------------------------------------------------------- staff: test purchase
 # Everything after a payment, without Stripe (worker/simulate.js): for staff to
@@ -2679,6 +2914,13 @@ def page_account():
             <p class="co-msg" data-msg="verify" hidden></p>
             <button class="btn" type="button" data-resend>Send the link again</button>
           </div>
+          <div class="dash-alert" data-applicant hidden>
+            <p><strong>We have your application to teach</strong><span data-applicant-role></span>, sent
+              <span data-applicant-at></span>. We will be in touch by email.</p>
+            <p data-applicant-book hidden><a class="btn btn-p" href="#" target="_blank" rel="noopener">Book a call</a></p>
+            <p class="fine" style="margin:.3rem 0 0">If we work together, we switch this account on for teaching.
+              You will not need a new one.</p>
+          </div>
           <div class="dash-gift" data-gift hidden>
             <p class="dash-gift-h">Your welcome gift</p>
             <p><strong data-gift-amount></strong> off your first course of <span data-gift-min></span> or more, until <span data-gift-until></span>.</p>
@@ -2876,7 +3118,8 @@ def write_booking_config():
 
 # ---------------------------------------------------------------- build
 PAGES = [page_home(), page_courses(), page_locations(), page_areas(), page_contact(), page_team(),
-         page_account(), page_test_purchase(), page_book(), page_classes()]
+         page_account(), page_test_purchase(), page_book(), page_classes(), page_careers(), page_apply(), page_apply(indeed=True)]
+PAGES += [page_posting(p) for p in OPEN_POSTINGS]
 PAGES += [page_profile(x) for x in PEOPLE]
 PAGES += [page_location(l) for l in LOCS]
 PAGES += [page_course(c) for c in COURSES]
@@ -3461,6 +3704,7 @@ for a, b in sorted(MOVED.items()): print(f"    {a} -> {b}")
 
 print(f"checkout prices     : {write_checkout_prices()}")
 print(f"booking config      : {write_booking_config()} courses")
+print(f"careers             : {write_careers()} open postings")
 print(f"classes             : {write_classes()} bookable dated classes")
 if over:
     print(f"course cap warnings : {len(over)} (build not blocked)")

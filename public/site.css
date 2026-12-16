@@ -919,3 +919,42 @@ h1,h2{text-wrap:balance}
 .ftr .soc:hover{color:var(--plum);border-color:var(--plum)}
 /* Subject blurb on the home page tiles */
 .tile .tile-b{font-size:.86rem;line-height:1.45;color:var(--ink-2);margin-top:.45rem}
+/* Teach with us (/teach-with-us/): one-of-a-few questions, and the course
+   list answered one course at a time. */
+.tch-q{border:0;margin:0 0 1rem;padding:0;min-width:0}
+.tch-q legend{font:500 .9rem/1.4 var(--body);color:var(--ink);margin-bottom:.4rem;padding:0}
+.tch-opts{display:flex;flex-wrap:wrap;gap:.4rem .9rem}
+.tch-opt{display:flex;gap:.45rem;align-items:center;font-size:.92rem;color:var(--ink-2)}
+.tch-opt input{width:1.1rem;height:1.1rem;margin:0;accent-color:var(--plum)}
+.tch-group{margin:.2rem 0 1rem}
+.tch-group h3{font-size:1rem;margin:.9rem 0 .3rem}
+.tch-row{display:grid;gap:.35rem;align-items:center;padding:.5rem 0;border-top:1px solid var(--line, #eadfe7)}
+@media (min-width:720px){.tch-row{grid-template-columns:1fr auto}}
+.tch-name{font-size:.92rem;color:var(--ink)}
+.tch-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line, #eadfe7);border-radius:999px;overflow:hidden;width:max-content;max-width:100%}
+.tch-seg label{position:relative;cursor:pointer}
+.tch-seg input{position:absolute;opacity:0;width:1px;height:1px}
+.tch-seg span{display:block;padding:.35rem .7rem;font-size:.8rem;color:var(--ink-2);white-space:nowrap}
+.tch-seg label+label span{border-left:1px solid var(--line, #eadfe7)}
+.tch-seg input:checked+span{background:var(--plum);color:#fff}
+.tch-seg input[value="no"]:checked+span{background:var(--plum-soft);color:var(--ink)}
+.tch-seg input:focus-visible+span{outline:2px solid var(--vir);outline-offset:-2px}
+.tch-q[aria-invalid="true"] legend,#tch-courses[aria-invalid="true"]{color:var(--plum)}
+.sch-3{display:grid;gap:0 1rem}
+@media (min-width:720px){.sch-3{grid-template-columns:2fr 1fr 1fr}}
+
+/* Careers: next steps after an application is sent (assets/teach.js). */
+.tch-next{margin-top:1.2rem}
+.tch-steps{margin:.6rem 0 0;padding-left:1.2rem;display:grid;gap:1rem}
+.tch-steps li>a{display:inline-flex;margin-top:.6rem}
+.tch-steps .btn-google{width:auto}
+
+/* Course photos (content/media.json "course_photos"): on the course cards on
+   /courses/, at the top of each course page, and beside each course on the
+   application to teach. */
+.ccard-p{padding-top:0;overflow:hidden}
+.ccard-img{display:block;width:calc(100% + 2.4rem);margin:0 -1.2rem .55rem;aspect-ratio:4/3;object-fit:cover;background:var(--paper)}
+.c-photo{--pad:clamp(1.1rem,2.2vw,1.7rem);margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 1rem;overflow:hidden;border-radius:12px 12px 0 0}
+.c-photo img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.tch-name{display:flex;align-items:center;gap:.6rem}
+.tch-thumb{flex:none;width:44px;height:44px;border-radius:8px;object-fit:cover;background:var(--paper-2)}

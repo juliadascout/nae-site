@@ -60,6 +60,12 @@ ALLOW = [
   # The scholarship's sponsor wrote it about Lily ('Final Copy Lily Scholarship',
   # 11 Nov 2026); Kalleigh asked for the paragraph on the page (14 Nov 2026).
   "Lily was a certified nail technician",
+  # The instructor application asks about the applicant's own diploma, and the
+  # postings name it as a requirement (Julia, 16 Dec 2026). "Diploma" is
+  # blocked because NAE's own courses must never be described as giving one;
+  # these sentences are about the person applying, not about NAE.
+  "Do you have a diploma in esthetics or cosmetology from a college, in Canada or elsewhere?",
+  "A diploma in esthetics or cosmetology from a college, in Canada or elsewhere",
 ]
 
 def check(text, strict=False, path=""):
