@@ -918,3 +918,24 @@ h1,h2{text-wrap:balance}
 .ftr .soc:hover{color:var(--plum);border-color:var(--plum)}
 /* Subject blurb on the home page tiles */
 .tile .tile-b{font-size:.86rem;line-height:1.45;color:var(--ink-2);margin-top:.45rem}
+/* Teach with us (/teach-with-us/): one-of-a-few questions, and the course
+   list answered one course at a time. */
+.tch-q{border:0;margin:0 0 1rem;padding:0;min-width:0}
+.tch-q legend{font:500 .9rem/1.4 var(--body);color:var(--ink);margin-bottom:.4rem;padding:0}
+.tch-opts{display:flex;flex-wrap:wrap;gap:.4rem .9rem}
+.tch-opt{display:flex;gap:.45rem;align-items:center;font-size:.92rem;color:var(--ink-2)}
+.tch-opt input{width:1.1rem;height:1.1rem;margin:0;accent-color:var(--plum)}
+.tch-group{margin:.2rem 0 1rem}
+.tch-group h3{font-size:1rem;margin:.9rem 0 .3rem}
+.tch-row{display:grid;gap:.35rem;align-items:center;padding:.5rem 0;border-top:1px solid var(--line, #eadfe7)}
+@media (min-width:720px){.tch-row{grid-template-columns:1fr auto}}
+.tch-name{font-size:.92rem;color:var(--ink)}
+.tch-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line, #eadfe7);border-radius:999px;overflow:hidden;width:max-content;max-width:100%}
+.tch-seg label{position:relative;cursor:pointer}
+.tch-seg input{position:absolute;opacity:0;width:1px;height:1px}
+.tch-seg span{display:block;padding:.35rem .7rem;font-size:.8rem;color:var(--ink-2);white-space:nowrap}
+.tch-seg label+label span{border-left:1px solid var(--line, #eadfe7)}
+.tch-seg input:checked+span{background:var(--plum);color:#fff}
+.tch-seg input[value="no"]:checked+span{background:var(--plum-soft);color:var(--ink)}
+.tch-seg input:focus-visible+span{outline:2px solid var(--vir);outline-offset:-2px}
+.tch-q[aria-invalid="true"] legend,#tch-courses[aria-invalid="true"]{color:var(--plum)}

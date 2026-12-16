@@ -348,7 +348,7 @@ OPEN = [l for l in LOCS if l["status"] == "open"]
 # ---------------------------------------------------------------- shell
 # Pages with nothing on them for a search engine: kept out of the index and
 # out of the sitemap.
-NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/", "/black-friday/"}
+NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/", "/black-friday/", "/teach-with-us/"}
 
 # Redesign (Julia, 15 Dec 2026): Locations and Areas Served are one "Where we
 # teach" page (studios plus the pop-up regions); /areas-served/ stays, linked
@@ -1934,6 +1934,120 @@ def page_scholarship():
       </div></div>
       <script src="/scholarship.js" defer></script>""")
 
+# ---------------------------------------------------------------- teach with us
+# The instructor application (16 Dec 2026, Julia). It asks what every
+# candidate in the Fall 2026 round was asked on the first-stage video call:
+# the course list one course at a time (the 28 Aug runsheet's "teach now /
+# with lead time / would learn"), the hiring playbook's requirements, where
+# and when they can teach, and the contract arrangement. Nothing more.
+# Deliberately not asked: age, origin, languages, health, family, work
+# permits, home address. The answers go to the Worker (worker/instructors.js):
+# kept with NAE's records, every administrator emailed, a receipt sent.
+# "Diploma" trips the compliance gate's status rule, so the requirement is
+# worded as a completed college program.
+# Not in the menus and kept out of search: the link goes out with job posts.
+TEACH_LEVELS = [("now", "Now"), ("prep", "With prep"), ("learn", "Would learn"), ("no", "No")]
+TEACH_YEARS = ["Under 2 years", "2 to 5 years", "5 to 10 years", "Over 10 years"]
+TEACH_TAUGHT = ["No, not yet", "Yes, one-on-one or in a salon", "Yes, at a school or college"]
+TEACH_HOURS = ["Under 5 hours", "5 to 10 hours", "10 to 20 hours", "Over 20 hours"]
+TEACH_NOTICE = ["A few days", "About a week", "Two weeks or more"]
+TEACH_NONCOMPETE = ["No", "Yes", "Not sure"]
+
+def _choice(name, label, options, kind="radio"):
+    """A question answered by one (radio) or more (checkbox) of a few options.
+       options: (value, text) pairs."""
+    opts = "".join(f'<label class="tch-opt"><input type="{kind}" name="{name}" value="{E(v)}"><span>{E(t)}</span></label>'
+                   for v, t in options)
+    return (f'<fieldset class="tch-q" id="tch-{name}"><legend>{label}</legend>'
+            f'<div class="tch-opts">{opts}</div></fieldset>')
+
+def page_teach():
+    fld = _fld
+    yn = [("yes", "Yes"), ("no", "No")]
+    sel = lambda id_, label, xs: (f'<label class="fld"><span>{label}</span><select id="tch-{id_}">'
+                                  f'<option value="">Choose one</option>'
+                                  + "".join(f'<option>{E(x)}</option>' for x in xs) + '</select></label>')
+    studios = [(l["id"], l["name"]) for l in OPEN if l["id"] not in UNLISTED_STUDIOS]
+    groups = []
+    for k, label in SUBJECTS:
+        cs = [c for c in COURSES if c["subject"] == k]
+        if not cs:
+            continue
+        rows = "".join(
+            f'<div class="tch-row" role="radiogroup" aria-label="{E(c["name"])}">'
+            f'<span class="tch-name">{E(c["name"])}</span><span class="tch-seg">'
+            + "".join(f'<label><input type="radio" name="c-{E(c["id"])}" value="{v}"{" checked" if v == "no" else ""}>'
+                      f'<span>{t}</span></label>' for v, t in TEACH_LEVELS)
+            + '</span></div>' for c in cs)
+        groups.append(f'<div class="tch-group"><h3>{E(label)}</h3>{rows}</div>')
+    return ("/teach-with-us/", f"Teach with us | {SITE['short']}",
+      "Apply to teach beauty courses with NAE: part-time, independent contract work at our studios.",
+      f"""<div class="wrap pad"><div class="sch">
+      <div class="card sch-intro">
+        <p class="eyebrow">Instructors</p>
+        <h1 style="margin-bottom:.6rem">Teach with us</h1>
+        <p class="lede">Apply to teach at our studios. It takes about 5 minutes.</p>
+        <dl class="specs q" style="margin-top:1rem">
+          <div class="sch-wide"><dt>The work</dt><dd>Students do the theory online at their own pace. You answer their
+            questions in a group chat, then teach the practical in person, in blocks of up to 6 hours.</dd></div>
+          <div class="sch-wide"><dt>The arrangement</dt><dd>Part-time, independent contract work. You set your teaching
+            times with us and bill your hours.</dd></div>
+          <div class="sch-wide"><dt>What we look for</dt><dd>A completed college program in esthetics or cosmetology, at
+            least 2 years working in beauty, and at least 30 clients.</dd></div>
+        </dl>
+      </div>
+
+      <div class="card" id="apply">
+        <p class="co-msg" data-msg hidden></p>
+        <form data-form="teach" novalidate>
+          <h2 class="sch-h">About you</h2>
+          <div class="sch-2">
+            {fld("Full name", "tch-name", "text", "name", ' required maxlength="120"')}
+            {fld("Email address", "tch-email", "email", "email", ' required maxlength="254"')}
+            {fld("Phone number", "tch-phone", "tel", "tel", ' required maxlength="40"')}
+          </div>
+
+          <h2 class="sch-h">Training and experience</h2>
+          {_choice("diploma", "Have you completed a college program in esthetics or cosmetology?", yn)}
+          {fld("Where did you train, and what did you finish with?", "tch-trained", "text", "", ' required maxlength="300" placeholder="e.g. Esthetics, Seneca College, 2019"')}
+          <div class="sch-2">
+            {sel("years", "How long have you worked in beauty?", TEACH_YEARS)}
+            {sel("taught", "Have you taught or trained others before?", TEACH_TAUGHT)}
+          </div>
+          {fld("Where have you taught? (optional)", "tch-taughtWhere", "text", "", ' maxlength="300"')}
+          {_choice("clients", "Have you worked on at least 30 clients?", yn)}
+
+          <h2 class="sch-h" id="tch-courses">Courses you can teach</h2>
+          <p class="sch-hint">For each course, choose <strong>Now</strong> if you could teach it tomorrow,
+            <strong>With prep</strong> if you need some lead time, or <strong>Would learn</strong> if you would
+            like to be trained in it. Leave the rest on <strong>No</strong>.</p>
+          {"".join(groups)}
+
+          <h2 class="sch-h">Where and when</h2>
+          {_choice("studios", "Which studios could you teach at?", studios, "checkbox")}
+          <div class="sch-2">
+            {sel("hours", "Hours a week you could teach", TEACH_HOURS)}
+            {sel("notice", "Notice you need for class dates", TEACH_NOTICE)}
+          </div>
+          {fld("Days or times you can't teach (optional)", "tch-unavailable", "text", "", ' maxlength="300" placeholder="e.g. Tuesdays and Wednesdays after 3 PM"')}
+          {_choice("blocks", "Practical classes can run up to 6 hours in a day. Does that work for you?", yn)}
+
+          <h2 class="sch-h">The arrangement</h2>
+          {_choice("contractor", "This is part-time, independent contract work: you bill your hours and there are no benefits. Does that work for you?", yn)}
+          {_choice("format", "You would answer students' theory questions in a group chat and teach practicals in person. Does that work for you?", yn)}
+          {_choice("noncompete", "Does an agreement with a current employer stop you from teaching elsewhere?", [(x, x) for x in TEACH_NONCOMPETE])}
+          {fld("Link to your resume, portfolio or Instagram (optional)", "tch-link", "text", "url", ' maxlength="300"')}
+
+          <label class="hp" aria-hidden="true">Leave this empty <input id="tch-website" type="text" tabindex="-1" autocomplete="off"></label>
+          <button class="btn btn-p sch-go" type="submit">Send my application</button>
+        </form>
+        <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} instead.</p></noscript>
+        <p class="fine">We use your answers only to consider you for teaching with NAE, and delete them after a year.
+          More in our <a href="/privacy/">privacy policy</a>.</p>
+      </div>
+      </div></div>
+      <script src="/teach.js" defer></script>""")
+
 # ---------------------------------------------------------------- staff: test purchase
 # Everything after a payment, without Stripe (worker/simulate.js): for staff to
 # see what a student sees. Administrators only (the Worker checks); not linked
@@ -2929,7 +3043,7 @@ def write_booking_config():
 
 # ---------------------------------------------------------------- build
 PAGES = [page_home(), page_courses(), page_locations(), page_areas(), page_contact(), page_team(),
-         page_account(), page_test_purchase(), page_book(), page_black_friday(), page_classes()]
+         page_account(), page_test_purchase(), page_book(), page_black_friday(), page_classes(), page_teach()]
 PAGES += [page_profile(x) for x in PEOPLE]
 PAGES += [page_location(l) for l in LOCS]
 PAGES += [page_course(c) for c in COURSES]

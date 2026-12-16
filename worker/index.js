@@ -3,6 +3,7 @@ import { ACCOUNT_PATHS, toAccounts } from "./accounts.js";
 import { myCourses } from "./mycourses.js";
 import { ENQUIRY_PATH, handleEnquiry } from "./enquiries.js";
 import { SCHOLARSHIP_PATH, handleScholarship } from "./scholarship.js";
+import { TEACH_PATH, handleTeach } from "./instructors.js";
 import { SIMULATE_PATH, handleTestPurchase, isSimulated, simulatedStatus } from "./simulate.js";
 import { BOOKING_PREFIX, handleBooking } from "./booking.js";
 import bookingConfig from "./booking-config.json";
@@ -160,6 +161,10 @@ export default {
       /* A scholarship application from /scholarship/ (scholarship.js). */
       if (path === SCHOLARSHIP_PATH && request.method === "POST") {
         return handleScholarship(request, env, ctx, prices);
+      }
+      /* An application to teach, from /teach-with-us/ (instructors.js). */
+      if (path === TEACH_PATH && request.method === "POST") {
+        return handleTeach(request, env, ctx, prices);
       }
       if (path === "/api/checkout/config" && request.method === "GET") {
         return json({ currency: prices.currency, mode: stripeMode(env), enabled: checkoutReady(env) });
