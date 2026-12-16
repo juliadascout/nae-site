@@ -197,7 +197,8 @@ hr.r{border:0;border-top:1px solid var(--rule-2);margin:1.15rem 0}
 .steps li::before{content:counter(s,decimal-leading-zero);position:absolute;top:0;left:0;
   font:500 .8rem/1 var(--mono);letter-spacing:.1em;color:var(--vir);
   border-top:2px solid var(--vir);padding-top:.6rem;width:100%}
-.steps h4{margin-bottom:.3rem} .steps p{font-size:.89rem;color:var(--ink-2);margin:0}
+#how{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem} #how li{padding-top:2rem}
+.steps h4,.steps .h4{margin-bottom:.3rem;font-size:1.05rem} .steps p{font-size:.89rem;color:var(--ink-2);margin:0}
 .filters{display:flex;flex-wrap:wrap;gap:.45rem;margin-bottom:1.3rem}
 .crow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:center;
   padding:.85rem 0;border-bottom:1px solid var(--rule-2);cursor:pointer;text-align:left;
@@ -707,7 +708,7 @@ h1,h2{text-wrap:balance}
 .bk-time[aria-pressed="true"]{background:var(--plum);border-color:var(--plum);color:#fff}
 .bk-time small{opacity:.75;margin-left:.3rem}
 .dash-book{margin-left:auto;white-space:nowrap}
-/* ---- Black Friday 2026 (temporary: /black-friday/ and the banner) ---- */
+/* ---- Promo bar, and the workshop cards on /classes/ and the regional pages (bf-*: named for Black Friday 2026) ---- */
 .promo{background:var(--ink);color:var(--paper);font-size:.9rem;padding:.5rem 0;text-align:center}
 .promo .wrap{display:flex;align-items:center;justify-content:center;gap:.6rem}
 .promo-t{min-height:1.4em}

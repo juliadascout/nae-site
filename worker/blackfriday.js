@@ -1,20 +1,16 @@
-/* Black Friday 2026: five dated workshops at a fixed price, at Richmond Hill
-   or St. Catharines (content/black-friday.json; the build copies the offers
-   into prices.json, so the price is decided here, never by the page).
+/* Prescheduled workshops on /classes/ (prices.workshops, from the apps'
+   workshops table; build.py class_offers): one studio each, Kalleigh's promo
+   price, each on sale until it starts (its own "ends"), and a class that runs
+   over several days (endDate) is booked on each of them.
 
    An offer is checked out like a course (stripe.js createSession) with three
-   differences: the price is the offer's, no promotion code can be added
-   (BF20 is "not applicable on the above packages", Vagisha 24 Nov), and the
-   session carries the workshop, so a paid one books the student into it
+   differences: the price is the offer's, no promotion code can be added, and
+   the session carries the workshop, so a paid one books the student into it
    (booking.js recordWorkshop) and the confirmation says when it is.
 
-   After the sale ends (prices.blackFriday.ends) no offer can be bought and
-   /black-friday/ sends people to the courses page (index.js).
-
-   The same machinery sells the prescheduled workshops on /classes/
-   (prices.workshops, from content/classes.json): one studio each, Kalleigh's
-   promo price, each on sale until it starts (its own "ends"), and a class
-   that runs over several days (endDate) is booked on each of them. */
+   The file keeps its name from Black Friday 2026, which first used this
+   machinery. That sale ended December 2; /black-friday/ now sends people to
+   /classes/ for good (index.js). */
 
 const TAX_PERCENT = 13;
 const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
@@ -22,26 +18,18 @@ const money = (n) => (Math.round(n * 100) / 100).toFixed(2);
 export const BF_PATH = "/black-friday/";
 export const CLASSES_PATH = "/classes/";
 
-export function saleOpen(catalogue, now = Date.now()) {
-  const bf = catalogue && catalogue.blackFriday;
-  return !!(bf && bf.ends && now < Date.parse(bf.ends));
-}
-
 export function findOffer(catalogue, id) {
-  const bf = catalogue && catalogue.blackFriday;
-  return (bf && (bf.offers || []).find((o) => o.id === id))
-    || ((catalogue && catalogue.workshops) || []).find((o) => o.id === id) || null;
+  return ((catalogue && catalogue.workshops) || []).find((o) => o.id === id) || null;
 }
 
-/* A class from /classes/ (it carries its own deadline), not a Black Friday one. */
+/* A class from /classes/ (it carries its own deadline). */
 export const isClassOffer = (o) => !!(o && o.ends);
 
 /* Where the buyer comes back to after Stripe. */
-export const offerPath = (o) => (isClassOffer(o) ? CLASSES_PATH : BF_PATH);
+export const offerPath = () => CLASSES_PATH;
 
-function offerOpen(catalogue, o, now) {
-  return isClassOffer(o) ? now < Date.parse(o.ends) : saleOpen(catalogue, now);
-}
+/* On sale until it starts; an offer without a deadline is never on sale. */
+const offerOpen = (o, now) => isClassOffer(o) && now < Date.parse(o.ends);
 
 /* Each day of a workshop, as Ontario wall-clock { start, end }. */
 export function workshopDays(o) {
@@ -74,11 +62,11 @@ export function offerQuote(catalogue, id, locationId, withKit, { now = Date.now(
   /* Hidden or removed in the apps (workshops.js): kept only so a payment
      made before the change can still be finished. */
   if (!ignoreEnd && o.closed) return { error: "This prescheduled workshop is no longer on sale", status: 410 };
-  if (!ignoreEnd && !offerOpen(catalogue, o, now)) return { error: "This prescheduled workshop is no longer on sale", status: 410 };
+  if (!ignoreEnd && !offerOpen(o, now)) return { error: "This prescheduled workshop is no longer on sale", status: 410 };
   const c = (catalogue.courses || {})[o.courseId];
   if (!c) return { error: "Unknown course" };
   if (!(o.locations || []).includes(locationId)) {
-    return { error: isClassOffer(o) ? "That workshop is not at that studio" : "Choose Richmond Hill or St. Catharines" };
+    return { error: "That workshop is not at that studio" };
   }
   const studio = ((catalogue.studios || {})[locationId] || {}).name || "";
   /* A pop-up names the instructor's salon (workshops.js POPUPS). */

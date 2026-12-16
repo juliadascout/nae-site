@@ -1,4 +1,4 @@
-/* Black Friday workshops (/black-friday/, worker/blackfriday.js).
+/* Prescheduled workshops (/classes/ and the regional pages, worker/blackfriday.js).
 
    "Reserve My Spot" sends the workshop, the studio and the kit choice to the
    checkout; the Worker decides the price and opens Stripe's page. Back from
