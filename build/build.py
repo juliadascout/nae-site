@@ -1981,6 +1981,14 @@ TEACH_TAUGHT = ["No, not yet", "Yes, one-on-one or in a salon", "Yes, at a schoo
 TEACH_HOURS = ["Under 5 hours", "5 to 10 hours", "10 to 20 hours", "Over 20 hours"]
 TEACH_NOTICE = ["A few days", "About a week", "Two weeks or more"]
 TEACH_NONCOMPETE = ["No", "Yes", "Not sure"]
+# The pop-up role is taught in the applicant's own salon (Julia, 16 Dec 2026:
+# the Indeed posting's "Your space" and "How to apply"). worker/instructors.js
+# keeps the same lists.
+SALON_ROLES = [p["id"] for p in CAREERS["postings"] if p.get("salon")]
+SALON_SPACE = ["A commercial suite", "A home-based salon with a separate business entrance", "Neither yet"]
+SALON_PHU = ["Yes", "In progress", "No"]
+SALON_INSURANCE = ["Yes", "Not yet, but I would get it", "No"]
+SALON_PHU_Q = "Is your salon registered with your local Public Health Unit as a Personal Service Setting?"
 PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"]
 # The diploma question is about the applicant, not NAE: compliance.ALLOW lets
 # exactly this sentence (and the posting requirement) through.
@@ -2122,7 +2130,7 @@ def page_apply(indeed=False):
         </dl>
       </div>
 
-      <div class="card" id="apply" data-source="{"indeed" if indeed else "site"}">
+      <div class="card" id="apply" data-source="{"indeed" if indeed else "site"}" data-salon-roles="{E(",".join(SALON_ROLES))}">
         <p class="co-msg" data-msg hidden></p>
         <form data-form="teach" novalidate>
           <h2 class="sch-h">About you</h2>
@@ -2156,7 +2164,21 @@ def page_apply(indeed=False):
           {"".join(groups)}
 
           <h2 class="sch-h">Where and when</h2>
-          {_choice("studios", "Which studios could you teach at?", studios, "checkbox")}
+          <div data-if-studios>{_choice("studios", "Which studios could you teach at?", studios, "checkbox")}</div>
+          <div data-if-salon hidden>
+            <p class="sch-hint">This role is taught in your own salon, so these questions are about your space.</p>
+            <div class="sch-2">
+              {fld("Which city or town is your salon in?", "tch-salonCity", "text", "", ' maxlength="80"')}
+              {fld("Your desired rate of pay, per hour", "tch-rate", "text", "", ' maxlength="40" placeholder="e.g. $30 an hour"')}
+            </div>
+            {fld("Your salon's Google Maps link", "tch-maps", "url", "", ' maxlength="300" placeholder="https://maps.app.goo.gl/..."')}
+            {fld("Your salon's Instagram or other social handle (write none if you don't have one)", "tch-social", "text", "", ' maxlength="120" placeholder="e.g. @yoursalon"')}
+            {_choice("space", "What kind of space is it?", pairs(SALON_SPACE))}
+            {_choice("phu", SALON_PHU_Q, pairs(SALON_PHU))}
+            {_choice("insurance", "Do you have commercial general liability and professional insurance that covers students and guests?", pairs(SALON_INSURANCE))}
+            {_choice("stations", "Do you have at least 2 treatment beds or stations, so you can teach 2 students at once?", yn)}
+            {_choice("facilities", "Does your space have an on-site washroom or sink, and accessible parking?", yn)}
+          </div>
           <div class="sch-2">
             {sel("hours", "Hours a week you could teach", pairs(TEACH_HOURS))}
             {sel("notice", "Notice you need for class dates", pairs(TEACH_NOTICE))}
@@ -2197,6 +2219,7 @@ def write_careers():
     with open(os.path.join(HERE, "..", "worker", "careers.json"), "w", encoding="utf-8") as f:
         json.dump({"roles": {p["id"]: p["title"] for p in CAREERS["postings"]},
                    "booking": CAREERS.get("booking") or "",
+                   "salonRoles": SALON_ROLES,
                    "subjects": {c["id"]: c["subject"] for c in COURSES}}, f, indent=2)
     return len(OPEN_POSTINGS)
 

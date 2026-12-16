@@ -52,6 +52,11 @@ export const NOTICE = ["A few days", "About a week", "Two weeks or more"];
 export const NONCOMPETE = ["No", "Yes", "Not sure"];
 export const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
 export const SOURCES = ["site", "indeed"];
+/* The pop-up role is taught in the applicant's own salon (careers.json
+   salonRoles); build/build.py keeps the same lists. */
+export const SALON_SPACE = ["A commercial suite", "A home-based salon with a separate business entrance", "Neither yet"];
+export const SALON_PHU = ["Yes", "In progress", "No"];
+export const SALON_INSURANCE = ["Yes", "Not yet, but I would get it", "No"];
 
 /* The booking link (Jules, 16 Dec 2026): only for an application that can
    teach at least two courses, now or with prep, in at least two different
@@ -149,6 +154,13 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
     noncompete: pick(b.noncompete, NONCOMPETE),
     link: line(b.link, 300),
   };
+  const salonRole = ((careers && careers.salonRoles) || []).includes(f.role);
+  const salon = salonRole ? {
+    city: line(b.salonCity, 80), rate: line(b.rate, 40), maps: line(b.maps, 300), social: line(b.social, 120),
+    space: pick(b.space, SALON_SPACE), phu: pick(b.phu, SALON_PHU), insurance: pick(b.insurance, SALON_INSURANCE),
+    stations: yesNo(b.stations), facilities: yesNo(b.facilities),
+  } : null;
+  if (salon) f.studios = [];
 
   if (!f.role) return refuse(400, "Please choose the role you are applying for.", "role");
   if (!f.name) return refuse(400, "Please tell us your full name.", "name");
@@ -165,7 +177,17 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
   if (!f.taught) return refuse(400, "Please say whether you have taught before.", "taught");
   if (f.taught !== TAUGHT[0] && !f.taughtWhere) return refuse(400, "Please tell us where you have taught, and for how long.", "taughtWhere");
   if (!Object.keys(teach).length) return refuse(400, "Please mark at least one course you can teach, or would like to.", "courses");
-  if (!f.studios.length) return refuse(400, "Please choose at least one studio you could teach at.", "studios");
+  if (salon) {
+    if (!salon.city) return refuse(400, "Please tell us which city or town your salon is in.", "salonCity");
+    if (!salon.rate) return refuse(400, "Please tell us your desired rate of pay per hour.", "rate");
+    if (!salon.maps) return refuse(400, "Please add your salon's Google Maps link.", "maps");
+    if (!salon.social) return refuse(400, "Please add your salon's social handle, or write none.", "social");
+    if (!salon.space) return refuse(400, "Please say what kind of space your salon is.", "space");
+    if (!salon.phu) return refuse(400, "Please answer the question about Public Health registration.", "phu");
+    if (!salon.insurance) return refuse(400, "Please answer the question about insurance.", "insurance");
+    if (!salon.stations) return refuse(400, "Please say whether you have at least 2 beds or stations.", "stations");
+    if (!salon.facilities) return refuse(400, "Please answer the question about the washroom and parking.", "facilities");
+  } else if (!f.studios.length) return refuse(400, "Please choose at least one studio you could teach at.", "studios");
   if (!f.hours) return refuse(400, "Please choose how many hours a week you could teach.", "hours");
   if (!f.unavailable) return refuse(400, "Please tell us the days or times you can't teach, or write none.", "unavailable");
   if (!f.blocks) return refuse(400, "Please say whether full-day blocks work for you.", "blocks");
@@ -198,13 +220,14 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
       `INSERT INTO instructor_applications (id, created_at, source, role, name, email, phone, street, city, province,
          postal, diploma, trained, years, clients, taught, taught_where, courses, studios, hours, unavailable,
          blocks, notice, contractor, format, noncompete, link, resume_by_email, ip, stage, stage_since,
-         qualified, marketing)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?)`,
+         qualified, marketing, salon)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?, ?)`,
     ).bind(id, now, f.source, f.role, f.name, f.email, f.phone, f.street, f.city, f.province, f.postal,
            f.diploma, f.trained, f.years, f.clients,
            f.taught, f.taughtWhere || null, JSON.stringify(teach), JSON.stringify(f.studios), f.hours,
            f.unavailable, f.blocks, f.notice, f.contractor, f.format, f.noncompete, f.link || null,
-           f.resumeByEmail ? 1 : 0, ip, now, booking ? 1 : 0, f.marketing ? 1 : 0).run();
+           f.resumeByEmail ? 1 : 0, ip, now, booking ? 1 : 0, f.marketing ? 1 : 0,
+           salon ? JSON.stringify(salon) : null).run();
     /* The purge, on the way out: no application older than a year, and no
        network address older than a day. */
     await db.prepare("DELETE FROM instructor_applications WHERE created_at < ?").bind(ago(KEEP_DAYS * 86400e3)).run();
@@ -252,7 +275,7 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
         now: Object.keys(teach).filter((k) => teach[k] === "now").map(name),
         prep: Object.keys(teach).filter((k) => teach[k] === "prep").map(name),
         learn: Object.keys(teach).filter((k) => teach[k] === "learn").map(name),
-        studios: f.studios.map((s) => line(studios[s].name, 80)),
+        studios: f.studios.map((s) => line(studios[s].name, 80)), salon,
         hours: f.hours, unavailable: f.unavailable, blocks: f.blocks, notice: f.notice,
         contractor: f.contractor, format: f.format, noncompete: f.noncompete, link: f.link,
         sentAt: now,

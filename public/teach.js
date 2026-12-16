@@ -25,8 +25,13 @@
   var SOURCE = root.getAttribute("data-source") === "indeed" ? "indeed" : "site";
   var KEEP_AS = KEEP + "-" + SOURCE;
   var TEXT = ["role", "name", "email", "phone", "street", "city", "province", "postal", "trained", "years", "taught",
-              "taughtWhere", "hours", "notice", "unavailable"].concat(SOURCE === "site" ? ["link"] : []);
-  var ONE = ["diploma", "clients", "blocks", "contractor", "format", "noncompete"];
+              "taughtWhere", "hours", "notice", "unavailable", "salonCity", "rate", "maps", "social"]
+             .concat(SOURCE === "site" ? ["link"] : []);
+  var ONE = ["diploma", "clients", "blocks", "contractor", "format", "noncompete",
+             "space", "phu", "insurance", "stations", "facilities"];
+  /* Roles taught in the applicant's own salon: salon questions instead of studios. */
+  var SALON_ROLES = (root.getAttribute("data-salon-roles") || "").split(",").filter(Boolean);
+  function salonRole() { return SALON_ROLES.indexOf($("role").value) !== -1; }
 
   function one(name) {
     var b = form.querySelector('input[name="' + name + '"]:checked');
@@ -81,6 +86,10 @@
     if (opt) $("role").value = opt.value;
   }
   if (q.get("name") && !$("name").value) $("name").value = q.get("name").slice(0, 120);
+  var salonBox = form.querySelector("[data-if-salon]"), studioBox = form.querySelector("[data-if-studios]");
+  function showSalon() { var s = salonRole(); salonBox.hidden = !s; studioBox.hidden = s; }
+  $("role").addEventListener("change", showSalon);
+  showSalon();
   /* Where they taught is asked only of those who have. */
   var taughtBox = form.querySelector("[data-if-taught]");
   function showTaught() { taughtBox.hidden = !$("taught").value || $("taught").value === "No, not yet"; }
@@ -134,14 +143,25 @@
     if (!/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(a.postal)) { flag("postal"); return say("Please check your postal code, for example A1A 1A1."); }
     if (a.taught !== "No, not yet" && !a.taughtWhere) { flag("taughtWhere"); return say("Please tell us where you have taught, and for how long."); }
     if (!Object.keys(a.courses).length) { flag("courses"); return say("Please mark at least one course you can teach, or would like to."); }
-    var rest = [["studios", "Please choose at least one studio you could teach at."],
+    var place = salonRole()
+      ? [["salonCity", "Please tell us which city or town your salon is in."],
+         ["rate", "Please tell us your desired rate of pay per hour."],
+         ["maps", "Please add your salon's Google Maps link."],
+         ["social", "Please add your salon's social handle, or write none."],
+         ["space", "Please say what kind of space your salon is."],
+         ["phu", "Please answer the question about Public Health registration."],
+         ["insurance", "Please answer the question about insurance."],
+         ["stations", "Please say whether you have at least 2 beds or stations."],
+         ["facilities", "Please answer the question about the washroom and parking."]]
+      : [["studios", "Please choose at least one studio you could teach at."]];
+    var rest = place.concat([
                 ["hours", "Please choose how many hours a week you could teach."],
                 ["notice", "Please choose how much notice you need for class dates."],
                 ["unavailable", "Please tell us the days or times you can't teach, or write none."],
                 ["blocks", "Please say whether full-day blocks work for you."],
                 ["contractor", "Please answer the question about contract work."],
                 ["format", "Please answer the question about how teaching works."],
-                ["noncompete", "Please answer the question about your current employer."]];
+                ["noncompete", "Please answer the question about your current employer."]]);
     for (var j = 0; j < rest.length; j++) {
       var v = a[rest[j][0]];
       if (!v || (Array.isArray(v) && !v.length)) { flag(rest[j][0]); return say(rest[j][1]); }
