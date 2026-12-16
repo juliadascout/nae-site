@@ -169,7 +169,9 @@
         try { localStorage.removeItem(KEEP_AS); } catch (e) { /* nothing kept */ }
         form.hidden = true;
         say("Thank you! Your application has been sent. We have emailed a receipt to " + a.email +
-            (a.resumeByEmail ? ". Please reply to it with your resume attached." : " and will contact you there about next steps."), "done");
+            (a.resumeByEmail ? ". Please reply to it with your resume attached." : "."), "done");
+        var next = document.querySelector("[data-next]");
+        if (next) next.hidden = false;
       })
       .catch(function () {
         button.disabled = false;

@@ -3,7 +3,7 @@
    asked to send. A fake NOTIFY binding stands in for it. Synthetic people
    only. */
 import { makeDb, SCHEMA } from './d1-shim.mjs';
-import { handleTeach, TEACH_PATH } from '../instructors.js';
+import { handleTeach, handleApplied, TEACH_PATH } from '../instructors.js';
 
 let pass = 0, fail = 0;
 const check = (n, c, d = '') => { c ? (pass++, console.log(`  PASS  ${n}`)) : (fail++, console.log(`  FAIL  ${n}${d ? '  [' + String(d).slice(0, 200) + ']' : ''}`)); };
@@ -147,6 +147,32 @@ fresh();
 env.ENROLMENTS = null;
 r = await apply(GOOD);
 check('no database: a clear refusal', r.status === 503);
+
+
+/* ------------------------------------------------ the account page asking */
+fresh();
+let acct = null;
+env.ACCOUNTS = { async fetch() { return acct ? new Response(JSON.stringify({ user: acct }), { status: 200 }) : new Response('{}', { status: 401 }); } };
+const CAREERS_B = { roles: { 'role-a': 'Role A' }, booking: 'https://calendar.example/book' };
+const asked = async () => { const q = await handleApplied(new Request('https://site.example/api/account/application', { headers: { cookie: 's=1' } }), env, CAREERS_B); return { status: q.status, j: await q.json() }; };
+let ap = await asked();
+check('applied? not signed in: refused', ap.status === 401);
+acct = { email: 'sam@inbox.example.ca', role: 'member', emailVerified: true };
+ap = await asked();
+check('applied? nothing sent yet: no', ap.status === 200 && ap.j.applied === false);
+await apply(GOOD);
+ap = await asked();
+check('applied? after sending: yes, with the date, role and booking link only',
+  ap.j.applied === true && !!ap.j.at && ap.j.role === 'Role A' && ap.j.booking === 'https://calendar.example/book' && !('phone' in ap.j) && !('courses' in ap.j), JSON.stringify(ap.j));
+acct = { ...acct, emailVerified: false };
+ap = await asked();
+check('applied? an unconfirmed address is not told', ap.j.applied === false);
+acct = { ...acct, emailVerified: true, role: 'instructor' };
+ap = await asked();
+check('applied? a team account gets its own dashboard, not this', ap.j.applied === false);
+acct = { email: 'someone.else@example.ca', role: 'member', emailVerified: true };
+ap = await asked();
+check('applied? another address: no', ap.j.applied === false);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

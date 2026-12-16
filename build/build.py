@@ -2048,6 +2048,10 @@ def page_apply(indeed=False):
           {fld("Link to your resume, portfolio or LinkedIn", "tch-link", "text", "url", ' maxlength="300"')}
           <label class="agree"><input type="checkbox" id="tch-resumeByEmail"><span>I don't have a link. I will reply to
             your confirmation email with my resume attached.</span></label>"""
+    book_step = (f'''
+            <li><strong>Book a call.</strong> Pick a time that suits you for a short call with us.
+              <a class="btn btn-p" href="{E(CAREERS["booking"])}" target="_blank" rel="noopener">Book a call</a></li>'''
+                 if CAREERS.get("booking") else "")
     return (path, f"{title} | Careers | {SITE['short']}",
       "Apply to teach beauty courses with NAE: part-time, independent contract work at our studios.",
       f"""<div class="wrap pad"><div class="sch">
@@ -2114,6 +2118,15 @@ def page_apply(indeed=False):
           <label class="hp" aria-hidden="true">Leave this empty <input id="tch-website" type="text" tabindex="-1" autocomplete="off"></label>
           <button class="btn btn-p sch-go" type="submit">Send my application</button>
         </form>
+        <div class="tch-next" data-next hidden>
+          <h2 class="sch-h">Next steps</h2>
+          <ol class="tch-steps">{book_step}
+            <li><strong>Make your NAE account with Google.</strong> Choose the Google account with the email
+              you applied with. If we work together, we switch this same account on for teaching, so you
+              will not need another one.
+              <a class="btn-google" href="/api/auth/google/start">{GOOGLE_G}<span>Continue with Google</span></a></li>
+          </ol>
+        </div>
         <noscript><p class="fine">The application needs JavaScript. Please email {E(SITE['email'])} instead.</p></noscript>
         {_hiring_notes()}
         <p class="fine">We use your answers only to consider you for teaching with NAE, and delete them after a year.
@@ -2125,7 +2138,8 @@ def page_apply(indeed=False):
 def write_careers():
     """The postings the Worker accepts on an application (worker/instructors.js)."""
     with open(os.path.join(HERE, "..", "worker", "careers.json"), "w", encoding="utf-8") as f:
-        json.dump({"roles": {p["id"]: p["title"] for p in CAREERS["postings"]}}, f, indent=2)
+        json.dump({"roles": {p["id"]: p["title"] for p in CAREERS["postings"]},
+                   "booking": CAREERS.get("booking") or ""}, f, indent=2)
     return len(OPEN_POSTINGS)
 
 # ---------------------------------------------------------------- staff: test purchase
@@ -2921,6 +2935,13 @@ def page_account():
             <p>Please confirm your email address: we sent you a link when you made your account.</p>
             <p class="co-msg" data-msg="verify" hidden></p>
             <button class="btn" type="button" data-resend>Send the link again</button>
+          </div>
+          <div class="dash-alert" data-applicant hidden>
+            <p><strong>We have your application to teach</strong><span data-applicant-role></span>, sent
+              <span data-applicant-at></span>. We will be in touch by email.</p>
+            <p data-applicant-book hidden><a class="btn btn-p" href="#" target="_blank" rel="noopener">Book a call</a></p>
+            <p class="fine" style="margin:.3rem 0 0">If we work together, we switch this account on for teaching.
+              You will not need a new one.</p>
           </div>
           <div class="dash-gift" data-gift hidden>
             <p class="dash-gift-h">Your welcome gift</p>

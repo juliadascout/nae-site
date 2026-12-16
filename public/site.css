@@ -941,3 +941,9 @@ h1,h2{text-wrap:balance}
 .tch-q[aria-invalid="true"] legend,#tch-courses[aria-invalid="true"]{color:var(--plum)}
 .sch-3{display:grid;gap:0 1rem}
 @media (min-width:720px){.sch-3{grid-template-columns:2fr 1fr 1fr}}
+
+/* Careers: next steps after an application is sent (assets/teach.js). */
+.tch-next{margin-top:1.2rem}
+.tch-steps{margin:.6rem 0 0;padding-left:1.2rem;display:grid;gap:1rem}
+.tch-steps li>a{display:inline-flex;margin-top:.6rem}
+.tch-steps .btn-google{width:auto}

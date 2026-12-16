@@ -1,3 +1,4 @@
+import { whoIs } from "./welcome.js";
 /* Applications to teach with NAE, from /careers/apply/ (straight from the
    site) and /careers/apply/indeed/ (somebody who applied on Indeed, whose
    resume NAE already has).
@@ -29,6 +30,9 @@
    seconds of the page opening, is thanked and dropped. */
 
 export const TEACH_PATH = "/api/instructor-application";
+/* GET: has the signed-in website account applied to teach? For the account
+   page, which then shows the application instead of the student dashboard. */
+export const APPLIED_PATH = "/api/account/application";
 
 /* What each course answer means. "no" is the default on the page. */
 export const LEVELS = {
@@ -221,4 +225,31 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(telling);
   else await telling;
   return json({ ok: true });
+}
+
+/* The account page asking whether this account applied to teach. Only for a
+   confirmed address (a Google sign-in always is), so nobody can sign up with
+   somebody else's email and see that they applied. Answers the date and the
+   role only - never the answers. */
+export async function handleApplied(request, env, careers) {
+  if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
+  const who = await whoIs(request, env);
+  if (!who || !who.email) return json({ error: "Sign in first" }, 401);
+  const db = env.ENROLMENTS;
+  if (!db || !who.emailVerified || who.role !== "member") return json({ applied: false });
+  let row = null;
+  try {
+    row = await db.prepare(
+      "SELECT created_at, role FROM instructor_applications WHERE email = ? ORDER BY created_at DESC LIMIT 1",
+    ).bind(String(who.email).toLowerCase()).first();
+  } catch (e) {
+    return json({ applied: false });
+  }
+  if (!row) return json({ applied: false });
+  const roles = (careers && careers.roles) || {};
+  return json({
+    applied: true, at: row.created_at,
+    role: roles[row.role] || null,
+    booking: (careers && careers.booking) || null,
+  });
 }

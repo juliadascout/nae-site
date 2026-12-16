@@ -214,8 +214,10 @@
     var role = me.user.role, staff = !!ROLE[role];
     var list = [];
     if (staff && me.apps) list.push(["#tools", "The NAE app", "Home, and every section your role opens"]);
-    if (!staff || courseCount) list.push(["#courses", "My Courses", courseCount ? courseCount + (courseCount === 1 ? " course" : " courses") : "What you have booked"]);
-    if (!staff) {
+    var applicant = !staff && me.applicant;
+    if (applicant && applicant.booking) list.push([applicant.booking, "Book a call", "Pick a time to talk about teaching with us"]);
+    if ((!staff && !applicant) || courseCount) list.push(["#courses", "My Courses", courseCount ? courseCount + (courseCount === 1 ? " course" : " courses") : "What you have booked"]);
+    if (!staff && !applicant) {
       list.push([BASE + "/courses/", "Browse Courses", "Find your next course"]);
       /* Kalleigh, 14 Nov: more personal than "book a call" - she is the
          student's mentor. The same booking link. */
@@ -241,6 +243,31 @@
       document.getElementById("pf-goals").value = r.body.goals || "";
       document.getElementById("pf-plan").value = r.body.plan || "";
     });
+  }
+
+  /* Somebody who applied to teach (worker/instructors.js) and made their
+     account afterwards: not a student, so no welcome code, no "why become a
+     beautician" profile and no course tiles - just where their application
+     stands. Anyone else gets the student dashboard as before. */
+  function loadApplicant(user) {
+    fetch(BASE + "/api/account/application", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (a) {
+        if (!me || me.user !== user) return;
+        if (!a || !a.applied) { loadGoals(); loadGift(user); return; }
+        me.applicant = a;
+        $("[data-applicant-role]").textContent = a.role ? " (" + a.role + ")" : "";
+        $("[data-applicant-at]").textContent = new Date(a.at).toLocaleDateString("en-CA", { month: "long", day: "numeric", year: "numeric" });
+        var book = $("[data-applicant-book]");
+        book.hidden = !a.booking;
+        if (a.booking) book.querySelector("a").href = a.booking;
+        $("[data-applicant]").hidden = false;
+        $("[data-gift]").hidden = true;
+        tabLink("profile").hidden = true;
+        tabLink("courses").hidden = true;
+        tiles();
+      });
   }
 
   /* The $50 welcome code (worker/welcome.js), once the email is confirmed. */
@@ -365,7 +392,8 @@
        until there is something in it (loadCourses). */
     tabLink("courses").hidden = !!ROLE[user.role];
     tabLink("profile").hidden = !!ROLE[user.role];
-    if (!ROLE[user.role]) { loadGoals(); loadGift(user); }
+    me.applicant = null;
+    if (!ROLE[user.role]) loadApplicant(user);
     security();
     courseCount = null;
     tiles();
