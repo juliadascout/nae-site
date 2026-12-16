@@ -7,6 +7,9 @@
     "skincare-instructor": "Skincare and Facial Instructor"
   },
   "booking": "https://calendar.app.google/5CGJEmAphoiaF5sZ6",
+  "salonRoles": [
+    "beauty-instructor-pop-up-workshops"
+  ],
   "subjects": {
     "crs-classic-and-hybrid-lash-extensions": "lash",
     "crs-hybrid-and-volume-lash-extensions": "lash",

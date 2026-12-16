@@ -72,6 +72,8 @@ ALLOW = [
   "Currently registered and compliant with your local Public Health Unit as a Personal Service Setting",
   "MUST be Public Health approved and able to teach at least 2 students simultaneously",
   "Licence/Certification:",
+  # The same requirement, asked of the pop-up applicant about their own salon.
+  "Is your salon registered with your local Public Health Unit as a Personal Service Setting?",
 ]
 
 def check(text, strict=False, path=""):

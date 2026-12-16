@@ -219,5 +219,35 @@ fresh();
   check('not qualified, box not ticked: no lead', r1.qualified === 0 && r1.marketing === 0 && !r1.lead_id && (await leadsFor('n2@example.ca')).length === 0);
 }
 
+/* ------------------------------------------------- the pop-up role: own salon */
+{
+  const CS = { roles: { 'role-a': 'Role A', 'role-pop': 'Pop-up' }, salonRoles: ['role-pop'] };
+  const go = async (body) => {
+    const res = await handleTeach(new Request('https://site.example' + TEACH_PATH, {
+      method: 'POST', headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '203.0.113.' + Math.floor(Math.random() * 200) },
+      body: JSON.stringify(body) }), env, ctx, CATALOGUE, CS);
+    return { status: res.status, body: await res.json() };
+  };
+  const SALON = { salonCity: 'Barrie', rate: '$30 an hour', maps: 'https://maps.example/x', social: '@salon',
+    space: 'A commercial suite', phu: 'Yes', insurance: 'Not yet, but I would get it', stations: 'yes', facilities: 'yes' };
+  fresh();
+  let s = await go({ ...GOOD, role: 'role-pop', studios: [], ...SALON, email: 'pop@example.ca' });
+  await Promise.all(waits);
+  let row = (await rows())[0];
+  check('pop-up role: accepted without studios', s.status === 200 && row && row.studios === '[]', JSON.stringify(s));
+  const kept = row && JSON.parse(row.salon);
+  check('...the salon answers are kept', kept && kept.city === 'Barrie' && kept.maps === 'https://maps.example/x' && kept.insurance === 'Not yet, but I would get it', row && row.salon);
+  check('...and sent with the admin email', told[0] && told[0].salon && told[0].salon.space === 'A commercial suite');
+  for (const [k, v, field] of [['maps', '', 'maps'], ['phu', 'Maybe', 'phu'], ['stations', '', 'stations'], ['salonCity', '', 'salonCity']]) {
+    fresh();
+    s = await go({ ...GOOD, role: 'role-pop', ...SALON, [k]: v });
+    check(`pop-up role: refused without ${k}`, s.status === 400 && s.body.field === field, JSON.stringify(s));
+  }
+  fresh();
+  s = await go({ ...GOOD, ...SALON });
+  row = (await rows())[0];
+  check('a studio role keeps studios and no salon', s.status === 200 && row.salon === null && row.studios === JSON.stringify(['loc-y', 'loc-x']), JSON.stringify(row));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
