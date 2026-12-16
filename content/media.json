@@ -141,19 +141,155 @@
     "body": {
       "photo": "media/subjects/body.jpg",
       "alt": "A teeth whitening treatment during training"
+    },
+    "lash": {
+      "photo": "media/subjects/lash.jpg",
+      "alt": "A lash class watching a demonstration"
+    },
+    "hair": {
+      "photo": "media/subjects/hair.jpg",
+      "alt": "Students fitting hair extensions on a model"
+    },
+    "remove": {
+      "photo": "media/subjects/remove.jpg",
+      "alt": "Waxing and sugaring graduates at the flower wall"
     }
   },
   "regions": {
     "about": "Areas served cards and region pages, by region (build.py REGIONS). photo shows on the card, og is the picture a shared link shows (1200x630, or 600x315 from a small original). Approved photos sent by Julia, 15 Dec 2026. Only York's was taken in that region (Richmond Hill studio); the others are NAE class photos and the pages say nothing about where they were taken.",
-    "peel": {"photo": "media/regions/peel-teeth-whitening-class.jpg", "og": "media/og/region-peel.jpg",
-             "alt": "Two NAE students applying whitening gel during a teeth whitening class"},
-    "york": {"photo": "media/studios/richmond-hill-graduate.jpg", "focus": "50% 30%", "og": "media/og/region-york.jpg",
-             "alt": "A graduate holding her NAE certificate of completion with her instructor at the Richmond Hill studio"},
-    "toronto": {"photo": "media/regions/toronto-teeth-whitening-shade-guide.jpg", "focus": "50% 62%", "og": "media/og/region-toronto.jpg",
-                "alt": "A shade guide held up to a smile during a teeth whitening class"},
-    "hamilton": {"photo": "media/regions/hamilton-facial-class.jpg", "og": "media/og/region-hamilton.jpg",
-                 "alt": "An instructor watching a student give a facial with a steamer"},
-    "niagara": {"photo": "media/regions/niagara-nail-workshop.jpg", "og": "media/og/region-niagara.jpg",
-                "alt": "Students practising at a nail station during a Niagara nail workshop"}
+    "peel": {
+      "photo": "media/regions/peel-teeth-whitening-class.jpg",
+      "og": "media/og/region-peel.jpg",
+      "alt": "Two NAE students applying whitening gel during a teeth whitening class"
+    },
+    "york": {
+      "photo": "media/studios/richmond-hill-graduate.jpg",
+      "focus": "50% 30%",
+      "og": "media/og/region-york.jpg",
+      "alt": "A graduate holding her NAE certificate of completion with her instructor at the Richmond Hill studio"
+    },
+    "toronto": {
+      "photo": "media/regions/toronto-teeth-whitening-shade-guide.jpg",
+      "focus": "50% 62%",
+      "og": "media/og/region-toronto.jpg",
+      "alt": "A shade guide held up to a smile during a teeth whitening class"
+    },
+    "hamilton": {
+      "photo": "media/regions/hamilton-facial-class.jpg",
+      "og": "media/og/region-hamilton.jpg",
+      "alt": "An instructor watching a student give a facial with a steamer"
+    },
+    "niagara": {
+      "photo": "media/regions/niagara-nail-workshop.jpg",
+      "og": "media/og/region-niagara.jpg",
+      "alt": "Students practising at a nail station during a Niagara nail workshop"
+    }
+  },
+  "course_photos": {
+    "note": "One photo per course, NAE's own class photos from the old naeinc.ca library (nae-website-image-names.xlsx in Drive; held stock photos not used). A course left out uses its subject's photo; spray tan and massage have none of their own yet.",
+    "crs-classic-and-hybrid-lash-extensions": {
+      "photo": "media/courses/classic-and-hybrid-lash-extensions.jpg",
+      "alt": "A lash artist placing extensions with tweezers"
+    },
+    "crs-hybrid-and-volume-lash-extensions": {
+      "photo": "media/courses/hybrid-and-volume-lash-extensions.jpg",
+      "alt": "Eyes before and after volume lash extensions"
+    },
+    "crs-classic-and-volume-lash-extensions": {
+      "photo": "media/courses/classic-and-volume-lash-extensions.jpg",
+      "alt": "A student applying lash extensions on a model under a lamp"
+    },
+    "crs-lash-lift-and-tint": {
+      "photo": "media/courses/lash-lift-and-tint.jpg",
+      "alt": "An instructor demonstrating a lash lift under a ring light"
+    },
+    "crs-grand-master-lash-artist-classic-volume-lift-and-tint": {
+      "photo": "media/courses/grand-master-lash-artist-classic-volume-lift-and-tint.jpg",
+      "alt": "An instructor working on a model's lashes"
+    },
+    "crs-fusion-hair-extensions": {
+      "photo": "media/courses/fusion-hair-extensions.jpg",
+      "alt": "A fusion hair extension kit with iron, pliers, clips and hair"
+    },
+    "crs-tape-in-hair-extensions": {
+      "photo": "media/courses/tape-in-hair-extensions.jpg",
+      "alt": "Two students fitting hair extensions on a model"
+    },
+    "crs-micro-link-micro-loop-and-nano-ring-hair-extensions": {
+      "photo": "media/courses/micro-link-micro-loop-and-nano-ring-hair-extensions.jpg",
+      "alt": "Students fitting hair extensions on a model"
+    },
+    "crs-braid-in-hair-extensions": {
+      "photo": "media/courses/braid-in-hair-extensions.jpg",
+      "alt": "A braid-in extensions graduate with her instructor"
+    },
+    "crs-facial-training": {
+      "photo": "media/courses/facial-training.jpg",
+      "alt": "An instructor giving a facial to a model"
+    },
+    "crs-microdermabrasion-and-facial-training": {
+      "photo": "media/courses/microdermabrasion-and-facial-training.jpg",
+      "alt": "A student giving a microdermabrasion facial"
+    },
+    "crs-eyebrow-lamination-wax-and-tint": {
+      "photo": "media/courses/eyebrow-lamination-wax-and-tint.jpg",
+      "alt": "A brow lamination class with models on treatment beds"
+    },
+    "crs-brow-lamination-and-wax": {
+      "photo": "media/courses/brow-lamination-and-wax.jpg",
+      "alt": "A student working on a model's brows"
+    },
+    "crs-brow-tint-and-wax": {
+      "photo": "media/courses/brow-tint-and-wax.jpg",
+      "alt": "Brows before and after a tint"
+    },
+    "crs-microblading": {
+      "photo": "media/courses/microblading.jpg",
+      "alt": "Microblading students practising"
+    },
+    "crs-master-brow": {
+      "photo": "media/courses/master-brow.jpg",
+      "alt": "Finished brows, close up"
+    },
+    "crs-teeth-whitening-training": {
+      "photo": "media/courses/teeth-whitening-training.jpg",
+      "alt": "A student giving an LED teeth whitening session"
+    },
+    "crs-business-development": {
+      "photo": "media/courses/business-development.jpg",
+      "alt": "The cover of NAE's Business Development Manual"
+    },
+    "crs-basic-nail-training": {
+      "photo": "media/courses/basic-nail-training.jpg",
+      "alt": "A nail class at manicure tables"
+    },
+    "crs-master-acrylic-nail-technician-tips-and-shaping": {
+      "photo": "media/courses/master-acrylic-nail-technician-tips-and-shaping.jpg",
+      "alt": "A nail student at her desk with supplies"
+    },
+    "crs-master-gel-and-gel-x-technician-tips-and-shaping": {
+      "photo": "media/courses/master-gel-and-gel-x-technician-tips-and-shaping.jpg",
+      "alt": "A student doing a gel manicure"
+    },
+    "crs-grand-master-nail-technician-acrylic-gel-tips": {
+      "photo": "media/courses/grand-master-nail-technician-acrylic-gel-tips.jpg",
+      "alt": "Nail students at manicure desks with their instructor"
+    },
+    "crs-pedicure-training-course": {
+      "photo": "media/courses/pedicure-training-course.jpg",
+      "alt": "Students at a nail table during a manicure and pedicure class"
+    },
+    "crs-specialty-designs-nail-technician-advanced": {
+      "photo": "media/courses/specialty-designs-nail-technician-advanced.jpg",
+      "alt": "A nail student smiling during a manicure"
+    },
+    "crs-basic-makeup-training-on-self": {
+      "photo": "media/courses/basic-makeup-training-on-self.jpg",
+      "alt": "A makeup kit with a palette, lashes and brushes"
+    },
+    "crs-makeup-artist-training-on-other": {
+      "photo": "media/courses/makeup-artist-training-on-other.jpg",
+      "alt": "An instructor guiding a makeup student at the flower wall"
+    }
   }
 }

@@ -968,6 +968,10 @@ def course_desc(c, at):
 
 PAGES = []   # (path, title, description, body)
 
+def course_figure(c):
+    src, alt = course_photo(c)
+    return (f'<figure class="c-photo"><img src="{src}" alt="{E(alt)}" decoding="async"></figure>' if src else "")
+
 def page_course(c):
     at = [l for l in OPEN if any(x["id"]==c["id"] for x in loc_courses(l))]
     sessions = (c["duration"].split("/")[1].strip() if "/" in c["duration"] else "set with your trainer")
@@ -1064,7 +1068,7 @@ def page_course(c):
     body = f"""<div class="wrap pad">
 <p class="bcrumb"><a href="/courses/">Courses</a><span>/</span><span>{E(c['name'])}</span></p>
 <div class="two"><div class="stack">
-  <div class="card c-intro"><a class="chip" href="/courses/#{c['subject']}">{E(SUBJECT_LABEL[c['subject']])}</a>
+  <div class="card c-intro">{course_figure(c)}<a class="chip" href="/courses/#{c['subject']}">{E(SUBJECT_LABEL[c['subject']])}</a>
     <h1 style="margin:.7rem 0 .8rem">{E(c['name'])}</h1>
     <p class="lede">{E(c['lede'])} The programme runs {E(c['duration'].replace(' / ',' across '))}, scheduled around your availability.</p>
     {skills_html}</div>
@@ -1510,6 +1514,20 @@ def subject_photo(k):
     v = v if isinstance(v, dict) else {}
     return media_url(v.get("photo")), (v.get("alt") or "")
 
+NO_PHOTO_FALLBACK = {"crs-spray-tan", "crs-relaxation-massage"}   # the body photo is teeth whitening
+
+def course_photo(c):
+    """A course's own class photo (content/media.json "course_photos"), else
+       its subject's, as (src, alt); (None, "") when neither fits."""
+    v = _section("course_photos").get(c["id"])
+    v = v if isinstance(v, dict) else {}
+    src = media_url(v.get("photo"))
+    if src:
+        return src, (v.get("alt") or c["name"])
+    if c["id"] in NO_PHOTO_FALLBACK:
+        return None, ""
+    return subject_photo(c["subject"])
+
 def page_hero(kicker, title, lede, actions):
     """The intro video across the page with the headline on a white card over
        it, as naeinc.ca opens (Kalleigh, 15 Dec 2026). Without the video it is
@@ -1536,7 +1554,9 @@ def ccard(c):
            else ("Kit options optional" if c["hasKit"] else "No kit needed"))
     master = "Master" in c["name"]
     tag = '<span class="ccard-tag">Master level</span>' if master else ""
-    return (f'<a class="ccard{" ccard-m" if master else ""}" href="/courses/{c["slug"]}/">{tag}'
+    src, alt = course_photo(c)
+    pic = (f'<img class="ccard-img" src="{src}" alt="{E(alt)}" loading="lazy" decoding="async">' if src else "")
+    return (f'<a class="ccard{" ccard-m" if master else ""}{" ccard-p" if src else ""}" href="/courses/{c["slug"]}/">{pic}{tag}'
             f'<h3>{E(c["name"])}</h3><p>{E(c["duration"])}</p>'
             f'<span class="ccard-f"><b class="tnum">{money(c["price"])}</b><small>{kit}</small></span></a>')
 
@@ -2013,6 +2033,10 @@ def page_posting(p):
         <a class="btn btn-p" href="/careers/apply/?role={E(p["id"])}">Apply for this role</a>
       </div></div></div>""")
 
+def tch_thumb(c):
+    src, _ = course_photo(c)
+    return f'<img class="tch-thumb" src="{src}" alt="" loading="lazy" decoding="async">' if src else '<span class="tch-thumb" aria-hidden="true"></span>'
+
 def page_apply(indeed=False):
     fld = _fld
     yn = [("yes", "Yes"), ("no", "No")]
@@ -2029,7 +2053,7 @@ def page_apply(indeed=False):
             continue
         rows = "".join(
             f'<div class="tch-row" role="radiogroup" aria-label="{E(c["name"])}">'
-            f'<span class="tch-name">{E(c["name"])}</span><span class="tch-seg">'
+            f'<span class="tch-name">{tch_thumb(c)}{E(c["name"])}</span><span class="tch-seg">'
             + "".join(f'<label><input type="radio" name="c-{E(c["id"])}" value="{v}"{" checked" if v == "no" else ""}>'
                       f'<span>{t}</span></label>' for v, t in TEACH_LEVELS)
             + '</span></div>' for c in cs)
