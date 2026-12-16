@@ -2141,6 +2141,8 @@ def page_apply(indeed=False):
           {_choice("noncompete", "Does an agreement with a current employer stop you from teaching elsewhere?", pairs(TEACH_NONCOMPETE))}
           {resume}
 
+          <label class="agree"><input type="checkbox" id="tch-marketing">
+            <span>Email me NAE course news and offers. I can unsubscribe at any time. (Optional, and it has no effect on your application.)</span></label>
           <label class="hp" aria-hidden="true">Leave this empty <input id="tch-website" type="text" tabindex="-1" autocomplete="off"></label>
           <button class="btn btn-p sch-go" type="submit">Send my application</button>
         </form>

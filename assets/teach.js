@@ -54,6 +54,7 @@
       TEXT.forEach(function (k) { d[k] = $(k).value; });
       ONE.forEach(function (k) { d[k] = one(k); });
       if ($("resumeByEmail")) d.resumeByEmail = $("resumeByEmail").checked;
+      d.marketing = $("marketing").checked;
       localStorage.setItem(KEEP_AS, JSON.stringify(d));
     } catch (e) { /* private window or storage off: nothing kept, nothing lost */ }
   }
@@ -69,6 +70,7 @@
       });
       Object.keys(d.courses || {}).forEach(function (id) { setRadio("c-" + id.replace(/[^a-z0-9-]/gi, ""), d.courses[id]); });
       if ($("resumeByEmail") && d.resumeByEmail === true) $("resumeByEmail").checked = true;
+      if (d.marketing === true) $("marketing").checked = true;
     } catch (e) { /* a broken draft is ignored */ }
   }
   restore();
@@ -107,7 +109,8 @@
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
     var a = { website: $("website").value, elapsed: Date.now() - opened, courses: courses(), studios: many("studios"),
-              source: SOURCE, resumeByEmail: !!($("resumeByEmail") && $("resumeByEmail").checked) };
+              source: SOURCE, resumeByEmail: !!($("resumeByEmail") && $("resumeByEmail").checked),
+              marketing: $("marketing").checked };
     TEXT.forEach(function (k) { a[k] = $(k).value.trim(); });
     ONE.forEach(function (k) { a[k] = one(k); });
 
