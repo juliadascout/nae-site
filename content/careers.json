@@ -4,6 +4,171 @@
   "booking": "https://calendar.app.google/yYjwXCKpDPcsZvpP7",
   "postings": [
     {
+      "id": "beauty-instructor-pop-up-workshops",
+      "open": true,
+      "title": "Beauty Instructor: Pop-Up Workshops at Your Salon",
+      "type": "Part-time",
+      "location": "Ontario",
+      "pay": "$25–$35 an hour",
+      "perks": "Tuition reimbursement, Company events, Flexible schedule",
+      "summary": "We're bringing our prescheduled workshops closer to our students by hosting them as pop-ups in the salons of instructors we trust.",
+      "_source": "Copied word for word from the Indeed posting (Julia, 16 Dec 2026). Edit it here when the Indeed posting changes.",
+      "description": [
+        {
+          "h": "About NAE"
+        },
+        {
+          "p": "Be your own boss! Join Canada's fastest-growing beauty school as a beauty teacher at your own salon. The National Association of Estheticians Inc. (NAE Inc.) trains new beauty professionals across Ontario. We're bringing our prescheduled workshops closer to our students by hosting them as pop-ups in the salons of instructors we trust. We'd love for yours to be one of them. We're looking for talented people who want to join our network and spread their love for their craft."
+        },
+        {
+          "h": "Areas/Cities we're looking for first"
+        },
+        {
+          "sub": "Peel"
+        },
+        {
+          "ul": [
+            "Mississauga, ON",
+            "Brampton, ON"
+          ]
+        },
+        {
+          "sub": "Hamilton"
+        },
+        {
+          "ul": [
+            "Hamilton, ON",
+            "Halton, ON"
+          ]
+        },
+        {
+          "sub": "Simcoe"
+        },
+        {
+          "ul": [
+            "Barrie, ON",
+            "Collingwood, ON"
+          ]
+        },
+        {
+          "sub": "Durham"
+        },
+        {
+          "ul": [
+            "Oshawa, ON",
+            "Pickering, ON",
+            "Ajax, ON",
+            "Whitby, ON"
+          ]
+        },
+        {
+          "sub": "Kitchener-Waterloo"
+        },
+        {
+          "ul": [
+            "Kitchener, ON",
+            "Waterloo, ON"
+          ]
+        },
+        {
+          "sub": "London / Huron / Chatam-Kent"
+        },
+        {
+          "ul": [
+            "London, ON",
+            "St. Thomas, ON",
+            "Goderich, ON",
+            "Sarnia, ON"
+          ]
+        },
+        {
+          "h": "What you'll do"
+        },
+        {
+          "ul": [
+            "Host NAE prescheduled workshops in your own space",
+            "Teach small, hands-on classes using NAE's course curriculum",
+            "Demonstrate techniques, coach students through their practicals, and give helpful feedback",
+            "Set up stations before class and keep a clean, safe, welcoming space"
+          ]
+        },
+        {
+          "h": "What you need"
+        },
+        {
+          "ul": [
+            "A college diploma in esthetics or cosmetology",
+            "At least 2 years of active, hands-on industry experience with an established clientele",
+            "Prior teaching, mentoring, or staff-training experience is an asset",
+            "Patience, strong communication skills, and a real love of helping new artists grow"
+          ]
+        },
+        {
+          "h": "Your space"
+        },
+        {
+          "ul": [
+            "A clean, dedicated studio space, whether a commercial suite or a home-based salon with a separate business entrance, where you can comfortably host 2 to 4 students at a time",
+            "Currently registered and compliant with your local Public Health Unit as a Personal Service Setting",
+            "Active commercial general liability and professional insurance that covers students and guests during workshops",
+            "Professional and set up for hands-on work, including at least 2 treatment beds or stations, good lighting, proper sanitation, an on-site washroom/sink, and accessible parking (MUST be Public Health approved and able to teach at least 2 students simultaneously)"
+          ]
+        },
+        {
+          "h": "Why you'll love it"
+        },
+        {
+          "ul": [
+            "Monetize your space on slower or closed days with guaranteed hourly pay",
+            "Teach in your own studio, with no commute",
+            "Bring new faces through your door",
+            "Join a growing team of educators across Ontario",
+            "All supplies and materials provided, including textbooks and forms",
+            "Referral bonuses when students you refer sign up",
+            "Discounts for additional training for you and your staff at our other locations"
+          ]
+        },
+        {
+          "h": "How to apply"
+        },
+        {
+          "p": "Through Indeed or by email to admin@naeinc.ca.\nIf applying by email -- with your resume, please include your practice's Google Maps location and your Social handle as well as your desired rate of pay."
+        },
+        {
+          "p": "If you have your own space and a passion for teaching, please apply. We'd love to meet you!"
+        },
+        {
+          "p": "Pay: $25.00-$35.00 per hour"
+        },
+        {
+          "p": "Benefits:"
+        },
+        {
+          "ul": [
+            "Company events",
+            "Flexible schedule",
+            "Tuition reimbursement"
+          ]
+        },
+        {
+          "p": "Experience:"
+        },
+        {
+          "ul": [
+            "Beautician or Esthetics: 3 years (preferred)"
+          ]
+        },
+        {
+          "p": "Licence/Certification:"
+        },
+        {
+          "ul": [
+            "Google Maps location? (required)"
+          ]
+        }
+      ]
+    },
+    {
       "id": "esthetics-instructor",
       "open": false,
       "title": "Esthetics Instructor",
