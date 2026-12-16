@@ -66,6 +66,12 @@ ALLOW = [
   # these sentences are about the person applying, not about NAE.
   "Do you have a diploma in esthetics or cosmetology from a college, in Canada or elsewhere?",
   "A diploma in esthetics or cosmetology from a college, in Canada or elsewhere",
+  # The pop-up instructor posting, copied word for word from Indeed (Julia,
+  # 16 Dec 2026). Each is about the applicant or their own salon, not NAE.
+  "A college diploma in esthetics or cosmetology",
+  "Currently registered and compliant with your local Public Health Unit as a Personal Service Setting",
+  "MUST be Public Health approved and able to teach at least 2 students simultaneously",
+  "Licence/Certification:",
 ]
 
 def check(text, strict=False, path=""):

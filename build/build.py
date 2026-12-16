@@ -2022,7 +2022,36 @@ def page_careers():
         {_hiring_notes()}</div>
       {cards}</div></div>""")
 
+def _posting_description(blocks):
+    """A posting copied word for word from Indeed (Julia, 16 Dec 2026: "add the
+       open position exactly how it's posted on indeed"). Blocks, in order:
+       h (section heading), sub (smaller heading), p (paragraph; a newline is a
+       line break), ul (list)."""
+    out = []
+    for b in blocks:
+        if "h" in b:
+            out.append(f'<h2 class="sch-h" data-asis>{E(b["h"])}</h2>')
+        elif "sub" in b:
+            out.append(f'<h3 data-asis style="margin:.9rem 0 .2rem;font-size:1rem">{E(b["sub"])}</h3>')
+        elif "p" in b:
+            out.append(f'<p>{"<br>".join(E(x) for x in b["p"].split(chr(10)))}</p>')
+        elif "ul" in b:
+            out.append(f'<ul>{"".join(f"<li>{E(x)}</li>" for x in b["ul"])}</ul>')
+    return "".join(out)
+
 def page_posting(p):
+    if p.get("description"):
+        perks = f'<p class="fine" style="margin:.6rem 0 0">{E(p["perks"])}</p>' if p.get("perks") else ""
+        return (f"/careers/{p['id']}/", f"{p['title']} | Careers | {SITE['short']}", p["summary"],
+          f"""<div class="wrap pad"><div class="sch"><div class="card sch-intro">
+            <p class="eyebrow"><a href="/careers/">Careers</a></p><h1 style="margin-bottom:.6rem">{E(p["title"])}</h1>
+            {_posting_facts(p)}{perks}
+            <p style="margin-top:1.2rem"><a class="btn btn-p" href="/careers/apply/?role={E(p["id"])}">Apply for this role</a></p>
+            <h2 class="sch-h" data-asis>Full job description</h2>
+            {_posting_description(p["description"])}
+            {_hiring_notes()}
+            <a class="btn btn-p" href="/careers/apply/?role={E(p["id"])}">Apply for this role</a>
+          </div></div></div>""")
     return (f"/careers/{p['id']}/", f"{p['title']} | Careers | {SITE['short']}", p["summary"],
       f"""<div class="wrap pad"><div class="sch"><div class="card sch-intro">
         <p class="eyebrow"><a href="/careers/">Careers</a></p><h1 style="margin-bottom:.6rem">{E(p["title"])}</h1>
@@ -3575,7 +3604,9 @@ def _tc_text(inner):
     # Only the text between tags; never attributes or markup.
     return re.sub(r">([^<]+)<", lambda m: ">" + title_case(m.group(1)) + "<", ">" + inner + "<")[1:-1]
 def title_headings(body):
-    body = re.sub(r"(<(h[1-3])\b[^>]*>)(.*?)(</\2>)", lambda m: m.group(1) + _tc_text(m.group(3)) + m.group(4), body, flags=re.S)
+    # data-asis: text copied word for word from elsewhere (the Indeed posting) keeps its own case.
+    body = re.sub(r"(<(h[1-3])\b[^>]*>)(.*?)(</\2>)", lambda m: m.group(0) if "data-asis" in m.group(1)
+                  else m.group(1) + _tc_text(m.group(3)) + m.group(4), body, flags=re.S)
     return re.sub(r'(<(a|button)\b[^>]*class="btn[^"]*"[^>]*>)([^<]+)(</\2>)',
                   lambda m: m.group(1) + title_case(m.group(3)) + m.group(4), body)
 
