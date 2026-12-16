@@ -304,7 +304,7 @@ export async function handleApplied(request, env, careers) {
   let row = null;
   try {
     row = await db.prepare(
-      "SELECT created_at, role, courses FROM instructor_applications WHERE email = ? ORDER BY created_at DESC LIMIT 1",
+      "SELECT created_at, role, courses FROM instructor_applications WHERE email = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
     ).bind(String(who.email).toLowerCase()).first();
   } catch (e) {
     return json({ applied: false });
