@@ -2072,9 +2072,11 @@ def page_apply(indeed=False):
           {fld("Link to your resume, portfolio or LinkedIn", "tch-link", "text", "url", ' maxlength="300"')}
           <label class="agree"><input type="checkbox" id="tch-resumeByEmail"><span>I don't have a link. I will reply to
             your confirmation email with my resume attached.</span></label>"""
-    book_step = (f'''
-            <li><strong>Book a call.</strong> Pick a time that suits you for a short call with us.
-              <a class="btn btn-p" href="{E(CAREERS["booking"])}" target="_blank" rel="noopener">Book a call</a></li>'''
+    # The link itself comes from the Worker's answer, and only when the
+    # application can teach two courses in two subjects (instructors.js).
+    book_step = ('''
+            <li data-book hidden><strong>Book a call.</strong> Pick a time that suits you for a short call with us.
+              <a class="btn btn-p" href="#" target="_blank" rel="noopener">Book a call</a></li>'''
                  if CAREERS.get("booking") else "")
     return (path, f"{title} | Careers | {SITE['short']}",
       "Apply to teach beauty courses with NAE: part-time, independent contract work at our studios.",
@@ -2163,7 +2165,8 @@ def write_careers():
     """The postings the Worker accepts on an application (worker/instructors.js)."""
     with open(os.path.join(HERE, "..", "worker", "careers.json"), "w", encoding="utf-8") as f:
         json.dump({"roles": {p["id"]: p["title"] for p in CAREERS["postings"]},
-                   "booking": CAREERS.get("booking") or ""}, f, indent=2)
+                   "booking": CAREERS.get("booking") or "",
+                   "subjects": {c["id"]: c["subject"] for c in COURSES}}, f, indent=2)
     return len(OPEN_POSTINGS)
 
 # ---------------------------------------------------------------- staff: test purchase

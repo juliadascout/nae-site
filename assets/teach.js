@@ -172,6 +172,12 @@
             (a.resumeByEmail ? ". Please reply to it with your resume attached." : "."), "done");
         var next = document.querySelector("[data-next]");
         if (next) next.hidden = false;
+        /* The booking link only comes back for an application that earned it. */
+        var book = document.querySelector("[data-book]");
+        if (book && /^https:\/\//.test(res.j.booking || "")) {
+          book.querySelector("a").href = res.j.booking;
+          book.hidden = false;
+        }
       })
       .catch(function () {
         button.disabled = false;

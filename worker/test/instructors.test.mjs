@@ -3,7 +3,7 @@
    asked to send. A fake NOTIFY binding stands in for it. Synthetic people
    only. */
 import { makeDb, SCHEMA } from './d1-shim.mjs';
-import { handleTeach, handleApplied, TEACH_PATH } from '../instructors.js';
+import { handleTeach, handleApplied, bookingFor, TEACH_PATH } from '../instructors.js';
 
 let pass = 0, fail = 0;
 const check = (n, c, d = '') => { c ? (pass++, console.log(`  PASS  ${n}`)) : (fail++, console.log(`  FAIL  ${n}${d ? '  [' + String(d).slice(0, 200) + ']' : ''}`)); };
@@ -153,7 +153,7 @@ check('no database: a clear refusal', r.status === 503);
 fresh();
 let acct = null;
 env.ACCOUNTS = { async fetch() { return acct ? new Response(JSON.stringify({ user: acct }), { status: 200 }) : new Response('{}', { status: 401 }); } };
-const CAREERS_B = { roles: { 'role-a': 'Role A' }, booking: 'https://calendar.example/book' };
+const CAREERS_B = { roles: { 'role-a': 'Role A' }, booking: 'https://calendar.example/book', subjects: { 'crs-a': 'lash', 'crs-b': 'lash', 'crs-c': 'nails' } };
 const asked = async () => { const q = await handleApplied(new Request('https://site.example/api/account/application', { headers: { cookie: 's=1' } }), env, CAREERS_B); return { status: q.status, j: await q.json() }; };
 let ap = await asked();
 check('applied? not signed in: refused', ap.status === 401);
@@ -162,8 +162,12 @@ ap = await asked();
 check('applied? nothing sent yet: no', ap.status === 200 && ap.j.applied === false);
 await apply(GOOD);
 ap = await asked();
-check('applied? after sending: yes, with the date, role and booking link only',
-  ap.j.applied === true && !!ap.j.at && ap.j.role === 'Role A' && ap.j.booking === 'https://calendar.example/book' && !('phone' in ap.j) && !('courses' in ap.j), JSON.stringify(ap.j));
+check('applied? after sending: yes, with the date and role, and no booking link for one course',
+  ap.j.applied === true && !!ap.j.at && ap.j.role === 'Role A' && ap.j.booking === null && !('phone' in ap.j) && !('courses' in ap.j), JSON.stringify(ap.j));
+await apply({ ...GOOD, courses: { 'crs-a': 'now', 'crs-c': 'prep' } });
+ap = await asked();
+check('applied? two courses in two subjects: the booking link too',
+  ap.j.applied === true && ap.j.booking === 'https://calendar.example/book', JSON.stringify(ap.j));
 acct = { ...acct, emailVerified: false };
 ap = await asked();
 check('applied? an unconfirmed address is not told', ap.j.applied === false);
@@ -173,6 +177,25 @@ check('applied? a team account gets its own dashboard, not this', ap.j.applied =
 acct = { email: 'someone.else@example.ca', role: 'member', emailVerified: true };
 ap = await asked();
 check('applied? another address: no', ap.j.applied === false);
+
+
+/* ------------------------------------------------ the booking link, locked */
+const CB = { roles: { 'role-a': 'Role A' }, booking: 'https://calendar.example/book', subjects: { 'crs-a': 'lash', 'crs-b': 'lash', 'crs-c': 'nails' } };
+check('booking: one course - no link', bookingFor({ 'crs-a': 'now' }, CB) === null);
+check('booking: two courses, one subject - no link', bookingFor({ 'crs-a': 'now', 'crs-b': 'prep' }, CB) === null);
+check('booking: two subjects, but one only "would learn" - no link', bookingFor({ 'crs-a': 'now', 'crs-c': 'learn' }, CB) === null);
+check('booking: two courses in two subjects - the link', bookingFor({ 'crs-a': 'prep', 'crs-c': 'now' }, CB) === 'https://calendar.example/book');
+check('booking: no link set - nothing', bookingFor({ 'crs-a': 'now', 'crs-c': 'now' }, { ...CB, booking: '' }) === null);
+fresh();
+{
+  const send = async (courses) => { const res = await handleTeach(new Request('https://site.example' + TEACH_PATH, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '198.51.100.' + Math.floor(Math.random() * 200) },
+    body: JSON.stringify({ ...GOOD, courses }) }), env, ctx, CATALOGUE, CB); return res.json(); };
+  let j = await send({ 'crs-a': 'now', 'crs-b': 'now' });
+  check('sent: two lash courses - saved, no booking link in the answer', j.ok === true && !('booking' in j), JSON.stringify(j));
+  j = await send({ 'crs-a': 'now', 'crs-c': 'prep' });
+  check('sent: lash and nails - saved, with the booking link', j.ok === true && j.booking === 'https://calendar.example/book', JSON.stringify(j));
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
