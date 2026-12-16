@@ -4,7 +4,7 @@
   "postings": [
     {
       "id": "esthetics-instructor",
-      "open": true,
+      "open": false,
       "title": "Esthetics Instructor",
       "type": "Part-time, independent contract",
       "location": "Richmond Hill, in person",
@@ -19,7 +19,7 @@
     },
     {
       "id": "lash-and-brow-educator",
-      "open": true,
+      "open": false,
       "title": "Eyelash Extension and Lash Lift Educator",
       "type": "Part-time, independent contract",
       "location": "Richmond Hill, in person",
@@ -33,7 +33,7 @@
     },
     {
       "id": "nail-technician-instructor",
-      "open": true,
+      "open": false,
       "title": "Nail Technician Instructor",
       "type": "Part-time, independent contract",
       "location": "Richmond Hill, in person",
@@ -47,7 +47,7 @@
     },
     {
       "id": "skincare-instructor",
-      "open": true,
+      "open": false,
       "title": "Skincare and Facial Instructor",
       "type": "Part-time, independent contract",
       "location": "Richmond Hill, in person",

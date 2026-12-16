@@ -1979,7 +1979,8 @@ def _posting_facts(p):
             f'<div><dt>Where</dt><dd>{E(p["location"])}</dd></div><div><dt>Pay</dt><dd>{E(p["pay"])}</dd></div></dl>')
 
 def _hiring_notes():
-    return (f'<p class="fine">{E(CAREERS["vacancy"])} {E(CAREERS["ai"])} Need an accommodation to apply? '
+    vacancy = f'{E(CAREERS["vacancy"])} ' if OPEN_POSTINGS else ""
+    return (f'<p class="fine">{vacancy}{E(CAREERS["ai"])} Need an accommodation to apply? '
             f'Email <a href="mailto:{E(SITE["email"])}">{E(SITE["email"])}</a> and we will arrange it.</p>')
 
 def page_careers():
