@@ -76,7 +76,7 @@ SITE = {"legal":"National Association of Estheticians Inc.","short":"NAE",
         # To split booking by course or by studio later, make this a dict keyed
         # by course or location id; every page reads it from here, so nothing
         # else has to change.
-        "booking":"https://calendar.app.google/UwojRK69KAQwen4H6",
+        "booking":"https://calendar.app.google/LCuCVyxqmcADXTeH6",
         # NAE's own social profiles, as naeinc.ca links them (checked 15 Dec 2026).
         # Shown at the foot of every page and listed as sameAs in the
         # organisation's structured data.
