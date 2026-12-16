@@ -7,6 +7,7 @@ data/
 *.parquet
 *.json
 !worker/booking-config.json
+!worker/careers.json
 *.sqlite
 *.db
 *.pkl
@@ -285,3 +286,5 @@ __marimo__/
 !worker/classes.json
 # The 12 days of Christmas deals (build.py HOLIDAY, worker/holiday.js): source.
 !content/holiday.json
+# Job postings on /careers/ (build.py) and the ids the Worker accepts.
+!content/careers.json

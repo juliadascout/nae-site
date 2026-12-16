@@ -1,0 +1,70 @@
+{
+  "_note": "Job postings on /careers/. Set open to false to take a posting down without losing it. Each id becomes its page address (/careers/<id>/) and is what an application records, so never change an id once the posting is live; change the title instead. Wording passes the site's compliance check like any page: no status words (certified, registered, approved, licensed school) and no superlatives. Seeded 16 Dec 2026 from the Richmond Hill Campus Instructor Hiring Playbook.",
+  "intro": "We are looking for experienced beauty professionals to teach hands-on classes at our studios.",
+  "postings": [
+    {
+      "id": "esthetics-instructor",
+      "open": true,
+      "title": "Esthetics Instructor",
+      "type": "Part-time, independent contract",
+      "location": "Richmond Hill, in person",
+      "pay": "$25 to $30 an hour",
+      "summary": "Teach hands-on beauty classes across the courses you know best, from lashes and brows to nails, skin and hair removal.",
+      "work": [
+        "Teach practical classes from our set course material, in blocks of up to 6 hours",
+        "Answer your students' theory questions in a group chat while they study online",
+        "Show each technique step by step, and assess students' practical work",
+        "Keep your station and classroom set up, clean and organized"
+      ]
+    },
+    {
+      "id": "lash-and-brow-educator",
+      "open": true,
+      "title": "Eyelash Extension and Lash Lift Educator",
+      "type": "Part-time, independent contract",
+      "location": "Richmond Hill, in person",
+      "pay": "$25 to $30 an hour",
+      "summary": "Teach classic, hybrid and volume eyelash extensions, lash lifts and tints.",
+      "work": [
+        "Teach classic, hybrid and volume lash extension classes",
+        "Teach lash lift and tint",
+        "Answer your students' theory questions in a group chat while they study online"
+      ]
+    },
+    {
+      "id": "nail-technician-instructor",
+      "open": true,
+      "title": "Nail Technician Instructor",
+      "type": "Part-time, independent contract",
+      "location": "Richmond Hill, in person",
+      "pay": "$25 to $30 an hour",
+      "summary": "Teach manicure fundamentals, gel polish, e-file technique, gel sculpting and acrylic overlays.",
+      "work": [
+        "Teach manicure and pedicure fundamentals",
+        "Teach gel polish, e-file technique, gel sculpting and acrylic",
+        "Answer your students' theory questions in a group chat while they study online"
+      ]
+    },
+    {
+      "id": "skincare-instructor",
+      "open": true,
+      "title": "Skincare and Facial Instructor",
+      "type": "Part-time, independent contract",
+      "location": "Richmond Hill, in person",
+      "pay": "$25 to $30 an hour",
+      "summary": "Teach skin analysis, customized facials, microdermabrasion and exfoliation.",
+      "work": [
+        "Teach skin analysis and customized facials",
+        "Teach microdermabrasion and exfoliation",
+        "Answer your students' theory questions in a group chat while they study online"
+      ]
+    }
+  ],
+  "needs": [
+    "A diploma in esthetics or cosmetology from a college, in Canada or elsewhere",
+    "At least 2 years working in beauty, and at least 30 clients",
+    "Able to teach in person at the studio"
+  ],
+  "vacancy": "These are open positions we are hiring for now.",
+  "ai": "We do not use artificial intelligence to screen, assess or select applicants."
+}
