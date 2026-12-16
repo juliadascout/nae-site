@@ -1,4 +1,5 @@
 import { whoIs } from "./welcome.js";
+import { noteLead } from "./leads.js";
 /* Applications to teach with NAE, from /careers/apply/ (straight from the
    site) and /careers/apply/indeed/ (somebody who applied on Indeed, whose
    resume NAE already has).
@@ -16,10 +17,13 @@ import { whoIs } from "./welcome.js";
    every application as a spreadsheet from Leads (nae-inc
    /api/leads/instructors.csv).
 
-   Not a lead. Somebody applying for work is not somebody buying a course, so
-   nothing here goes on the Leads board or any mailing list (PIPEDA: used only
-   for the purpose it was given for). An application is deleted after a year;
-   the network address after a day.
+   Sorting (Jules, 16 Dec 2026): an applicant who can teach two courses in two
+   subjects gets the booking link and is listed in the apps' Contacts as an
+   applicant (qualified = 1). One who is not, and ticked the course-news box,
+   becomes a lead with express consent. Without the box nobody goes on the
+   Leads board or a mailing list: applying for work is not asking to buy a
+   course (PIPEDA purpose, CASL consent). An application is deleted after a
+   year; the network address after a day.
 
    The questions leave out, on purpose (Ontario Human Rights Code; the OHRC's
    guide on application forms): age, origin, citizenship or work permits,
@@ -123,6 +127,8 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
     province: pick(b.province, PROVINCES),
     postal: postal ? `${postal[1]} ${postal[2]}`.toUpperCase() : "",
     resumeByEmail: b.resumeByEmail === true,
+    /* CASL express consent: an unticked box they ticked. Course news only. */
+    marketing: b.marketing === true,
     name: line(b.name, 120),
     email: line(b.email, 254).toLowerCase(),
     phone: line(b.phone, 40),
@@ -178,6 +184,7 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
   const ip = request.headers.get("CF-Connecting-IP") || null;
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
+  const booking = bookingFor(teach, careers);
   try {
     if (ip) {
       const n = await db.prepare(
@@ -185,16 +192,19 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
       ).bind(ip, ago(3600e3)).first();
       if ((n?.n || 0) >= PER_HOUR) return refuse(429, "Too many applications from here in the last hour. Please try again later.");
     }
+    /* Qualified for a call: the booking link goes back, and the apps list
+       them as an applicant (Contacts). */
     await db.prepare(
       `INSERT INTO instructor_applications (id, created_at, source, role, name, email, phone, street, city, province,
          postal, diploma, trained, years, clients, taught, taught_where, courses, studios, hours, unavailable,
-         blocks, notice, contractor, format, noncompete, link, resume_by_email, ip, stage, stage_since)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)`,
+         blocks, notice, contractor, format, noncompete, link, resume_by_email, ip, stage, stage_since,
+         qualified, marketing)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?)`,
     ).bind(id, now, f.source, f.role, f.name, f.email, f.phone, f.street, f.city, f.province, f.postal,
            f.diploma, f.trained, f.years, f.clients,
            f.taught, f.taughtWhere || null, JSON.stringify(teach), JSON.stringify(f.studios), f.hours,
            f.unavailable, f.blocks, f.notice, f.contractor, f.format, f.noncompete, f.link || null,
-           f.resumeByEmail ? 1 : 0, ip, now).run();
+           f.resumeByEmail ? 1 : 0, ip, now, booking ? 1 : 0, f.marketing ? 1 : 0).run();
     /* The purge, on the way out: no application older than a year, and no
        network address older than a day. */
     await db.prepare("DELETE FROM instructor_applications WHERE created_at < ?").bind(ago(KEEP_DAYS * 86400e3)).run();
@@ -209,6 +219,24 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
      in them can make the application fail. */
   const name = (cid) => line(courses[cid].name, 140);
   const telling = (async () => {
+    /* Not qualified for a call, but asked for course news: a lead, with
+       express consent, for Kalleigh's follow-ups. A job application alone is
+       not a sales enquiry, so without the box nobody becomes a lead. */
+    if (!booking && f.marketing) {
+      const lead = await noteLead(env, {
+        email: f.email, name: f.name, phone: f.phone, source: "instructor-application", stage: "new",
+        event: { kind: "applied-to-teach", detail: "Applied to teach and asked for course news" },
+      });
+      if (lead) {
+        try {
+          await db.prepare("UPDATE instructor_applications SET lead_id = ? WHERE id = ?").bind(lead.id, id).run();
+          await db.prepare(
+            `INSERT INTO consents (id, lead_id, email, kind, given_at, expires_at, source)
+             VALUES (?, ?, ?, 'express', ?, NULL, 'instructor-application')`,
+          ).bind(crypto.randomUUID(), lead.id, f.email, now).run();
+        } catch (e) { console.error("instructor application: lead link or consent not saved:", e.message); }
+      }
+    }
     if (!env.NOTIFY || typeof env.NOTIFY.instructor !== "function") {
       console.error("instructor application saved, but nobody was emailed: no NOTIFY.instructor");
       return;
@@ -237,7 +265,6 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
   })();
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(telling);
   else await telling;
-  const booking = bookingFor(teach, careers);
   return json(booking ? { ok: true, booking } : { ok: true });
 }
 

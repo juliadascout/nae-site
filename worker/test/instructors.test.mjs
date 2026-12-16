@@ -197,5 +197,27 @@ fresh();
   check('sent: lash and nails - saved, with the booking link', j.ok === true && j.booking === 'https://calendar.example/book', JSON.stringify(j));
 }
 
+
+/* ------------------------------------------------ sorting: contact or lead */
+fresh();
+{
+  const send = async (courses, marketing, email) => { const res = await handleTeach(new Request('https://site.example' + TEACH_PATH, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'CF-Connecting-IP': '203.0.113.' + Math.floor(Math.random() * 200) },
+    body: JSON.stringify({ ...GOOD, email, courses, marketing }) }), env, ctx, CATALOGUE, CB); await Promise.all(waits); return res.json(); };
+  const row = (email) => env.ENROLMENTS.prepare('SELECT qualified, marketing, lead_id FROM instructor_applications WHERE email = ?').bind(email).first();
+  const leadsFor = (email) => env.ENROLMENTS.prepare('SELECT * FROM leads WHERE email = ?').bind(email).all().then((r) => r.results);
+  await send({ 'crs-a': 'now', 'crs-c': 'now' }, true, 'q1@example.ca');
+  let r1 = await row('q1@example.ca');
+  check('qualified: marked for Contacts, and no lead even with the box ticked', r1.qualified === 1 && !r1.lead_id && (await leadsFor('q1@example.ca')).length === 0, JSON.stringify(r1));
+  await send({ 'crs-a': 'now' }, true, 'n1@example.ca');
+  r1 = await row('n1@example.ca');
+  const l = await leadsFor('n1@example.ca');
+  const consent = await env.ENROLMENTS.prepare("SELECT kind, expires_at FROM consents WHERE email = 'n1@example.ca'").first();
+  check('not qualified, box ticked: a new lead with express consent, linked', r1.qualified === 0 && r1.marketing === 1 && l.length === 1 && l[0].source === 'instructor-application' && l[0].stage === 'new' && r1.lead_id === l[0].id && consent && consent.kind === 'express' && consent.expires_at === null, JSON.stringify({ r1, l, consent }));
+  await send({ 'crs-a': 'now' }, false, 'n2@example.ca');
+  r1 = await row('n2@example.ca');
+  check('not qualified, box not ticked: no lead', r1.qualified === 0 && r1.marketing === 0 && !r1.lead_id && (await leadsFor('n2@example.ca')).length === 0);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
