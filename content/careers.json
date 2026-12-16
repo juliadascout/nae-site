@@ -1,7 +1,7 @@
 {
   "_note": "Job postings on /careers/. Set open to false to take a posting down without losing it. Each id becomes its page address (/careers/<id>/) and is what an application records, so never change an id once the posting is live; change the title instead. Wording passes the site's compliance check like any page: no status words (certified, registered, approved, licensed school) and no superlatives. Seeded 16 Dec 2026 from the Richmond Hill Campus Instructor Hiring Playbook. booking is the calendar link applicants get after they apply, only when they can teach at least two courses (now or with prep) in two different subjects; it is never shown on the page itself. Leave it empty to hide that step.",
   "intro": "We are looking for experienced beauty professionals to teach hands-on classes at our studios.",
-  "booking": "https://calendar.app.google/yYjwXCKpDPcsZvpP7",
+  "booking": "https://calendar.app.google/5CGJEmAphoiaF5sZ6",
   "postings": [
     {
       "id": "beauty-instructor-pop-up-workshops",
