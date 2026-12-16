@@ -1,6 +1,6 @@
 {
   "_note": "Job postings on /careers/. Set open to false to take a posting down without losing it. Each id becomes its page address (/careers/<id>/) and is what an application records, so never change an id once the posting is live; change the title instead. Wording passes the site's compliance check like any page: no status words (certified, registered, approved, licensed school) and no superlatives. Seeded 16 Dec 2026 from the Richmond Hill Campus Instructor Hiring Playbook. booking is the calendar link applicants get after they apply, only when they can teach at least two courses (now or with prep) in two different subjects; it is never shown on the page itself. Leave it empty to hide that step. salon: true means the role is taught in the applicant's own salon, so the form asks about the salon instead of which NAE studio.",
-  "intro": "We are looking for experienced beauty professionals to teach hands-on classes at our studios.",
+  "intro": "We are looking for experienced beauty professionals to teach hands-on classes at our studios, or as pop-up workshops in their own salons.",
   "booking": "https://calendar.app.google/5CGJEmAphoiaF5sZ6",
   "postings": [
     {
@@ -230,7 +230,7 @@
   "needs": [
     "A diploma in esthetics or cosmetology from a college, in Canada or elsewhere",
     "At least 2 years working in beauty, and at least 30 clients",
-    "Able to teach in person at the studio"
+    "Able to teach in person, at our studio or in your own salon"
   ],
   "vacancy": "These are open positions we are hiring for now.",
   "ai": "We do not use artificial intelligence to screen, assess or select applicants."

@@ -2022,7 +2022,7 @@ def page_careers():
         '<div class="card"><p>We have no openings right now. You are welcome to '
         '<a href="/careers/apply/">send an application</a> for future classes.</p></div>')
     return ("/careers/", f"Careers | {SITE['short']}",
-      "Teach beauty courses with NAE: part-time instructor openings at our studios.",
+      "Teach beauty courses with NAE: part-time instructor openings at our studios and in your own salon.",
       f"""<div class="wrap pad"><div class="sch">
       <div class="card sch-intro"><p class="eyebrow">Careers</p><h1 style="margin-bottom:.6rem">Teach with us</h1>
         <p class="lede">{E(CAREERS["intro"])}</p>
@@ -2116,7 +2116,7 @@ def page_apply(indeed=False):
               <a class="btn btn-p" href="#" target="_blank" rel="noopener">Book a call</a></li>'''
                  if CAREERS.get("booking") else "")
     return (path, f"{title} | Careers | {SITE['short']}",
-      "Apply to teach beauty courses with NAE: part-time, independent contract work at our studios.",
+      "Apply to teach beauty courses with NAE: part-time, independent contract work at our studios or in your own salon.",
       f"""<div class="wrap pad"><div class="sch">
       <div class="card sch-intro">
         <p class="eyebrow"><a href="/careers/">Careers</a></p>
@@ -2187,7 +2187,7 @@ def page_apply(indeed=False):
           {_choice("blocks", "Practical classes can run up to 6 hours in a day. Does that work for you?", yn)}
 
           <h2 class="sch-h">The arrangement</h2>
-          {_choice("contractor", "This is part-time, independent contract work: you bill your hours and there are no benefits. Does that work for you?", yn)}
+          {_choice("contractor", "This is part-time, independent contract work: you bill your hours. Does that work for you?", yn)}
           {_choice("format", "You would answer students' theory questions in a group chat and teach practicals in person. Does that work for you?", yn)}
           {_choice("noncompete", "Does an agreement with a current employer stop you from teaching elsewhere?", pairs(TEACH_NONCOMPETE))}
           {resume}
