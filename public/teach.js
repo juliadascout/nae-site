@@ -1,4 +1,4 @@
-/* The instructor application (/teach-with-us/).
+/* The instructor application (/careers/apply/ and /careers/apply/indeed/).
 
    Sends the application to the Worker (worker/instructors.js), which keeps
    it and has every administrator and the applicant emailed.
@@ -22,7 +22,10 @@
   var $ = function (id) { return document.getElementById("tch-" + id); };
   var opened = Date.now();
 
-  var TEXT = ["name", "email", "phone", "trained", "years", "taught", "taughtWhere", "hours", "notice", "unavailable", "link"];
+  var SOURCE = root.getAttribute("data-source") === "indeed" ? "indeed" : "site";
+  var KEEP_AS = KEEP + "-" + SOURCE;
+  var TEXT = ["role", "name", "email", "phone", "street", "city", "province", "postal", "trained", "years", "taught",
+              "taughtWhere", "hours", "notice", "unavailable"].concat(SOURCE === "site" ? ["link"] : []);
   var ONE = ["diploma", "clients", "blocks", "contractor", "format", "noncompete"];
 
   function one(name) {
@@ -50,12 +53,13 @@
       var d = { courses: courses(), studios: many("studios") };
       TEXT.forEach(function (k) { d[k] = $(k).value; });
       ONE.forEach(function (k) { d[k] = one(k); });
-      localStorage.setItem(KEEP, JSON.stringify(d));
+      if ($("resumeByEmail")) d.resumeByEmail = $("resumeByEmail").checked;
+      localStorage.setItem(KEEP_AS, JSON.stringify(d));
     } catch (e) { /* private window or storage off: nothing kept, nothing lost */ }
   }
   function restore() {
     try {
-      var d = JSON.parse(localStorage.getItem(KEEP) || "null");
+      var d = JSON.parse(localStorage.getItem(KEEP_AS) || "null");
       if (!d) return;
       TEXT.forEach(function (k) { if (typeof d[k] === "string" && !$(k).value) $(k).value = d[k]; });
       ONE.forEach(function (k) { if (d[k]) setRadio(k, d[k]); });
@@ -64,9 +68,22 @@
         if (b) b.checked = true;
       });
       Object.keys(d.courses || {}).forEach(function (id) { setRadio("c-" + id.replace(/[^a-z0-9-]/gi, ""), d.courses[id]); });
+      if ($("resumeByEmail") && d.resumeByEmail === true) $("resumeByEmail").checked = true;
     } catch (e) { /* a broken draft is ignored */ }
   }
   restore();
+  /* From a posting's Apply button (?role=) or an Indeed message (?name=). */
+  var q = new URLSearchParams(location.search);
+  if (q.get("role") && !$("role").value) {
+    var opt = $("role").querySelector('option[value="' + q.get("role").replace(/[^a-z0-9-]/gi, "") + '"]');
+    if (opt) $("role").value = opt.value;
+  }
+  if (q.get("name") && !$("name").value) $("name").value = q.get("name").slice(0, 120);
+  /* Where they taught is asked only of those who have. */
+  var taughtBox = form.querySelector("[data-if-taught]");
+  function showTaught() { taughtBox.hidden = !$("taught").value || $("taught").value === "No, not yet"; }
+  $("taught").addEventListener("change", showTaught);
+  showTaught();
   var timer;
   form.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(save, 400); });
   form.addEventListener("change", save);
@@ -89,15 +106,21 @@
 
   form.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var a = { website: $("website").value, elapsed: Date.now() - opened, courses: courses(), studios: many("studios") };
+    var a = { website: $("website").value, elapsed: Date.now() - opened, courses: courses(), studios: many("studios"),
+              source: SOURCE, resumeByEmail: !!($("resumeByEmail") && $("resumeByEmail").checked) };
     TEXT.forEach(function (k) { a[k] = $(k).value.trim(); });
     ONE.forEach(function (k) { a[k] = one(k); });
 
-    var need = [["name", "Please tell us your full name."],
+    var need = [["role", "Please choose the role you are applying for."],
+                ["name", "Please tell us your full name."],
                 ["email", "Please enter your email address."],
                 ["phone", "Please enter your phone number."],
+                ["street", "Please enter your street address."],
+                ["city", "Please enter your city."],
+                ["province", "Please choose your province."],
+                ["postal", "Please enter your postal code."],
                 ["diploma", "Please say whether you have completed a college program in esthetics or cosmetology."],
-                ["trained", "Please tell us where you trained and what you finished with."],
+                ["trained", "Please tell us what you completed, and when."],
                 ["years", "Please choose how long you have worked in beauty."],
                 ["taught", "Please say whether you have taught before."],
                 ["clients", "Please say whether you have worked on at least 30 clients."]];
@@ -105,10 +128,13 @@
       if (!a[need[i][0]]) { flag(need[i][0]); return say(need[i][1]); }
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a.email)) { flag("email"); return say("Please check your email address: we contact you there."); }
+    if (!/^[A-Za-z]\d[A-Za-z][ -]?\d[A-Za-z]\d$/.test(a.postal)) { flag("postal"); return say("Please check your postal code, for example A1A 1A1."); }
+    if (a.taught !== "No, not yet" && !a.taughtWhere) { flag("taughtWhere"); return say("Please tell us where you have taught, and for how long."); }
     if (!Object.keys(a.courses).length) { flag("courses"); return say("Please mark at least one course you can teach, or would like to."); }
     var rest = [["studios", "Please choose at least one studio you could teach at."],
                 ["hours", "Please choose how many hours a week you could teach."],
                 ["notice", "Please choose how much notice you need for class dates."],
+                ["unavailable", "Please tell us the days or times you can't teach, or write none."],
                 ["blocks", "Please say whether full-day blocks work for you."],
                 ["contractor", "Please answer the question about contract work."],
                 ["format", "Please answer the question about how teaching works."],
@@ -117,6 +143,7 @@
       var v = a[rest[j][0]];
       if (!v || (Array.isArray(v) && !v.length)) { flag(rest[j][0]); return say(rest[j][1]); }
     }
+    if (SOURCE === "site" && !a.link && !a.resumeByEmail) { flag("link"); return say("Please add a link to your resume, or tick the box to send it by email."); }
     flag(null);
 
     button.disabled = true;
@@ -139,10 +166,10 @@
           say(res.j.error || ("Something went wrong on our side (error " + res.status + "). Your answers are still here: please try again, or email us."));
           return;
         }
-        try { localStorage.removeItem(KEEP); } catch (e) { /* nothing kept */ }
+        try { localStorage.removeItem(KEEP_AS); } catch (e) { /* nothing kept */ }
         form.hidden = true;
         say("Thank you! Your application has been sent. We have emailed a receipt to " + a.email +
-            " and will contact you there about next steps.", "done");
+            (a.resumeByEmail ? ". Please reply to it with your resume attached." : " and will contact you there about next steps."), "done");
       })
       .catch(function () {
         button.disabled = false;

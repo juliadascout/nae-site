@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en-CA"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Teach with us | NAE</title>
+<title>Your application: next step | Careers | NAE</title>
 <meta name="description" content="Apply to teach beauty courses with NAE: part-time, independent contract work at our studios.">
-<link rel="canonical" href="https://beautycourse.ca/teach-with-us/">
+<link rel="canonical" href="https://beautycourse.ca/careers/apply/indeed/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@700&family=Lato:wght@400;700&family=IBM+Plex+Mono:wght@400;500&family=Dancing+Script:wght@600&display=swap">
@@ -14,16 +14,16 @@
 <link rel="apple-touch-icon" href="/brand/nae-favicon-180.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="National Association of Estheticians Inc.">
-<meta property="og:title" content="Teach with us | NAE">
+<meta property="og:title" content="Your application: next step | Careers | NAE">
 <meta property="og:description" content="Apply to teach beauty courses with NAE: part-time, independent contract work at our studios.">
-<meta property="og:url" content="https://beautycourse.ca/teach-with-us/">
+<meta property="og:url" content="https://beautycourse.ca/careers/apply/indeed/">
 <meta property="og:locale" content="en_CA">
 <meta property="og:image" content="https://beautycourse.ca/brand/nae-og-share-1200x630.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="National Association of Estheticians">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Teach with us | NAE">
+<meta name="twitter:title" content="Your application: next step | Careers | NAE">
 <meta name="twitter:description" content="Apply to teach beauty courses with NAE: part-time, independent contract work at our studios.">
 <meta name="twitter:image" content="https://beautycourse.ca/brand/nae-og-share-1200x630.png">
 <meta name="twitter:image:alt" content="National Association of Estheticians">
@@ -49,37 +49,42 @@
 </div></header>
 <main><div class="wrap pad"><div class="sch">
       <div class="card sch-intro">
-        <p class="eyebrow">Instructors</p>
-        <h1 style="margin-bottom:.6rem">Teach with Us</h1>
-        <p class="lede">Apply to teach at our studios. It takes about 5 minutes.</p>
+        <p class="eyebrow"><a href="/careers/">Careers</a></p>
+        <h1 style="margin-bottom:.6rem">Your Application: Next Step</h1>
+        <p class="lede">Thank you for applying through Indeed. We have your resume, so this covers only what it doesn't: how to reach you, where and when you can teach, and the courses you can teach. It takes about 5 minutes, and it replaces the routine questions we would otherwise ask on a call.</p>
         <dl class="specs q" style="margin-top:1rem">
           <div class="sch-wide"><dt>The work</dt><dd>Students do the theory online at their own pace. You answer their
             questions in a group chat, then teach the practical in person, in blocks of up to 6 hours.</dd></div>
           <div class="sch-wide"><dt>The arrangement</dt><dd>Part-time, independent contract work. You set your teaching
             times with us and bill your hours.</dd></div>
-          <div class="sch-wide"><dt>What we look for</dt><dd>A completed college program in esthetics or cosmetology, at
-            least 2 years working in beauty, and at least 30 clients.</dd></div>
         </dl>
       </div>
 
-      <div class="card" id="apply">
+      <div class="card" id="apply" data-source="indeed">
         <p class="co-msg" data-msg hidden></p>
         <form data-form="teach" novalidate>
           <h2 class="sch-h">About You</h2>
+          <label class="fld"><span>Which role are you applying for?</span><select id="tch-role"><option value="">Choose one</option><option value="esthetics-instructor">Esthetics Instructor</option><option value="lash-and-brow-educator">Eyelash Extension and Lash Lift Educator</option><option value="nail-technician-instructor">Nail Technician Instructor</option><option value="skincare-instructor">Skincare and Facial Instructor</option><option value="general">Any instructor role</option></select></label>
           <div class="sch-2">
             <label class="fld"><span>Full name</span><input id="tch-name" type="text" autocomplete="name" required maxlength="120"></label>
             <label class="fld"><span>Email address</span><input id="tch-email" type="email" autocomplete="email" required maxlength="254"></label>
             <label class="fld"><span>Phone number</span><input id="tch-phone" type="tel" autocomplete="tel" required maxlength="40"></label>
           </div>
+          <label class="fld"><span>Street address, with unit first (e.g. 701-5 Concorde Pl)</span><input id="tch-street" type="text" autocomplete="street-address" required maxlength="160"></label>
+          <div class="sch-3">
+            <label class="fld"><span>City</span><input id="tch-city" type="text" autocomplete="address-level2" required maxlength="80"></label>
+            <label class="fld"><span>Province</span><select id="tch-province"><option value="AB">AB</option><option value="BC">BC</option><option value="MB">MB</option><option value="NB">NB</option><option value="NL">NL</option><option value="NS">NS</option><option value="NT">NT</option><option value="NU">NU</option><option value="ON" selected>ON</option><option value="PE">PE</option><option value="QC">QC</option><option value="SK">SK</option><option value="YT">YT</option></select></label>
+            <label class="fld"><span>Postal code</span><input id="tch-postal" type="text" autocomplete="postal-code" required maxlength="7" placeholder="A1A 1A1"></label>
+          </div>
 
           <h2 class="sch-h">Training and Experience</h2>
-          <fieldset class="tch-q" id="tch-diploma"><legend>Have you completed a college program in esthetics or cosmetology?</legend><div class="tch-opts"><label class="tch-opt"><input type="radio" name="diploma" value="yes"><span>Yes</span></label><label class="tch-opt"><input type="radio" name="diploma" value="no"><span>No</span></label></div></fieldset>
-          <label class="fld"><span>Where did you train, and what did you finish with?</span><input id="tch-trained" type="text" required maxlength="300" placeholder="e.g. Esthetics, Seneca College, 2019"></label>
+          <fieldset class="tch-q" id="tch-diploma"><legend>Do you have a diploma in esthetics or cosmetology from a college, in Canada or elsewhere?</legend><div class="tch-opts"><label class="tch-opt"><input type="radio" name="diploma" value="yes"><span>Yes</span></label><label class="tch-opt"><input type="radio" name="diploma" value="no"><span>No</span></label></div></fieldset>
+          <label class="fld"><span>What did you complete, and when?</span><input id="tch-trained" type="text" required maxlength="300" placeholder="e.g. Esthetics, 2-year program, 2019"></label>
           <div class="sch-2">
-            <label class="fld"><span>How long have you worked in beauty?</span><select id="tch-years"><option value="">Choose one</option><option>Under 2 years</option><option>2 to 5 years</option><option>5 to 10 years</option><option>Over 10 years</option></select></label>
-            <label class="fld"><span>Have you taught or trained others before?</span><select id="tch-taught"><option value="">Choose one</option><option>No, not yet</option><option>Yes, one-on-one or in a salon</option><option>Yes, at a school or college</option></select></label>
+            <label class="fld"><span>How long have you worked in beauty?</span><select id="tch-years"><option value="">Choose one</option><option value="Under 2 years">Under 2 years</option><option value="2 to 5 years">2 to 5 years</option><option value="5 to 10 years">5 to 10 years</option><option value="Over 10 years">Over 10 years</option></select></label>
+            <label class="fld"><span>Have you taught or trained others before?</span><select id="tch-taught"><option value="">Choose one</option><option value="No, not yet">No, not yet</option><option value="Yes, one-on-one or in a salon">Yes, one-on-one or in a salon</option><option value="Yes, at a school or college">Yes, at a school or college</option></select></label>
           </div>
-          <label class="fld"><span>Where have you taught? (optional)</span><input id="tch-taughtWhere" type="text" maxlength="300"></label>
+          <div data-if-taught hidden><label class="fld"><span>Where have you taught, and for how long?</span><input id="tch-taughtWhere" type="text" maxlength="300"></label></div>
           <fieldset class="tch-q" id="tch-clients"><legend>Have you worked on at least 30 clients?</legend><div class="tch-opts"><label class="tch-opt"><input type="radio" name="clients" value="yes"><span>Yes</span></label><label class="tch-opt"><input type="radio" name="clients" value="no"><span>No</span></label></div></fieldset>
 
           <h2 class="sch-h" id="tch-courses">Courses You Can Teach</h2>
@@ -91,22 +96,23 @@
           <h2 class="sch-h">Where and When</h2>
           <fieldset class="tch-q" id="tch-studios"><legend>Which studios could you teach at?</legend><div class="tch-opts"><label class="tch-opt"><input type="checkbox" name="studios" value="loc-stc"><span>St. Catharines</span></label><label class="tch-opt"><input type="checkbox" name="studios" value="loc-rch"><span>Richmond Hill</span></label></div></fieldset>
           <div class="sch-2">
-            <label class="fld"><span>Hours a week you could teach</span><select id="tch-hours"><option value="">Choose one</option><option>Under 5 hours</option><option>5 to 10 hours</option><option>10 to 20 hours</option><option>Over 20 hours</option></select></label>
-            <label class="fld"><span>Notice you need for class dates</span><select id="tch-notice"><option value="">Choose one</option><option>A few days</option><option>About a week</option><option>Two weeks or more</option></select></label>
+            <label class="fld"><span>Hours a week you could teach</span><select id="tch-hours"><option value="">Choose one</option><option value="Under 5 hours">Under 5 hours</option><option value="5 to 10 hours">5 to 10 hours</option><option value="10 to 20 hours">10 to 20 hours</option><option value="Over 20 hours">Over 20 hours</option></select></label>
+            <label class="fld"><span>Notice you need for class dates</span><select id="tch-notice"><option value="">Choose one</option><option value="A few days">A few days</option><option value="About a week">About a week</option><option value="Two weeks or more">Two weeks or more</option></select></label>
           </div>
-          <label class="fld"><span>Days or times you can't teach (optional)</span><input id="tch-unavailable" type="text" maxlength="300" placeholder="e.g. Tuesdays and Wednesdays after 3 PM"></label>
+          <label class="fld"><span>Days or times you can't teach (write none if any time works)</span><input id="tch-unavailable" type="text" required maxlength="300" placeholder="e.g. Tuesdays and Wednesdays after 3 PM"></label>
           <fieldset class="tch-q" id="tch-blocks"><legend>Practical classes can run up to 6 hours in a day. Does that work for you?</legend><div class="tch-opts"><label class="tch-opt"><input type="radio" name="blocks" value="yes"><span>Yes</span></label><label class="tch-opt"><input type="radio" name="blocks" value="no"><span>No</span></label></div></fieldset>
 
           <h2 class="sch-h">The Arrangement</h2>
           <fieldset class="tch-q" id="tch-contractor"><legend>This is part-time, independent contract work: you bill your hours and there are no benefits. Does that work for you?</legend><div class="tch-opts"><label class="tch-opt"><input type="radio" name="contractor" value="yes"><span>Yes</span></label><label class="tch-opt"><input type="radio" name="contractor" value="no"><span>No</span></label></div></fieldset>
           <fieldset class="tch-q" id="tch-format"><legend>You would answer students' theory questions in a group chat and teach practicals in person. Does that work for you?</legend><div class="tch-opts"><label class="tch-opt"><input type="radio" name="format" value="yes"><span>Yes</span></label><label class="tch-opt"><input type="radio" name="format" value="no"><span>No</span></label></div></fieldset>
           <fieldset class="tch-q" id="tch-noncompete"><legend>Does an agreement with a current employer stop you from teaching elsewhere?</legend><div class="tch-opts"><label class="tch-opt"><input type="radio" name="noncompete" value="No"><span>No</span></label><label class="tch-opt"><input type="radio" name="noncompete" value="Yes"><span>Yes</span></label><label class="tch-opt"><input type="radio" name="noncompete" value="Not sure"><span>Not sure</span></label></div></fieldset>
-          <label class="fld"><span>Link to your resume, portfolio or Instagram (optional)</span><input id="tch-link" type="text" autocomplete="url" maxlength="300"></label>
+          
 
           <label class="hp" aria-hidden="true">Leave this empty <input id="tch-website" type="text" tabindex="-1" autocomplete="off"></label>
           <button class="btn btn-p sch-go" type="submit">Send My Application</button>
         </form>
         <noscript><p class="fine">The application needs JavaScript. Please email info@naeinc.ca instead.</p></noscript>
+        <p class="fine">These are open positions we are hiring for now. We do not use artificial intelligence to screen, assess or select applicants. Need an accommodation to apply? Email <a href="mailto:info@naeinc.ca">info@naeinc.ca</a> and we will arrange it.</p>
         <p class="fine">We use your answers only to consider you for teaching with NAE, and delete them after a year.
           More in our <a href="/privacy/">privacy policy</a>.</p>
       </div>
@@ -116,7 +122,7 @@
   <div><span style="color:var(--ink);font-weight:700">National Association of Estheticians Inc.</span><br>
     <a href="tel:+12899682028">289-968-2028</a> &nbsp;&middot;&nbsp;
     <a href="mailto:info@naeinc.ca">info@naeinc.ca</a><br>
-    <a href="https://calendar.app.google/LCuCVyxqmcADXTeH6" rel="noopener">Book a Call or Tour</a><br>Registration and payment site for <a href="https://naeinc.ca/">naeinc.ca</a></div>
+    <a href="https://calendar.app.google/LCuCVyxqmcADXTeH6" rel="noopener">Book a Call or Tour</a> &nbsp;&middot;&nbsp; <a href="/careers/">Careers</a><br>Registration and payment site for <a href="https://naeinc.ca/">naeinc.ca</a></div>
   <div>St. Catharines &middot; Richmond Hill</div>
   <div>Kits are optional and priced separately.<br>Certificate of completion issued on every course.</div>
   <div class="ftr-soc"><span>Follow NAE</span><div class="soc-row"><a class="soc" href="https://www.instagram.com/naeinc.ca/" rel="noopener me" target="_blank" aria-label="NAE on Instagram" title="Instagram"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a><a class="soc" href="https://www.facebook.com/naeinc.ca/" rel="noopener me" target="_blank" aria-label="NAE on Facebook" title="Facebook"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg></a><a class="soc" href="https://ca.linkedin.com/company/national-association-of-estheticians" rel="noopener me" target="_blank" aria-label="NAE on LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/></svg></a></div></div>

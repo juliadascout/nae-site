@@ -1,4 +1,6 @@
-/* Applications to teach with NAE, from the page at /teach-with-us/.
+/* Applications to teach with NAE, from /careers/apply/ (straight from the
+   site) and /careers/apply/indeed/ (somebody who applied on Indeed, whose
+   resume NAE already has).
 
    The page replaces the routine half of the first-stage video call: the same
    questions were asked of every candidate in the Fall 2026 round (credential,
@@ -18,9 +20,10 @@
    for the purpose it was given for). An application is deleted after a year;
    the network address after a day.
 
-   The questions leave out, on purpose: age, origin, languages, health,
-   family, work permits and where the person lives. Hiring is screened on the
-   work, not on those, so the form does not collect them.
+   The questions leave out, on purpose (Ontario Human Rights Code; the OHRC's
+   guide on application forms): age, origin, citizenship or work permits,
+   languages, health, family, and the name of the school they trained at.
+   Every question asked is required.
 
    Robots: as for questions, a hidden field filled in, or a form sent within
    seconds of the page opening, is thanked and dropped. */
@@ -39,6 +42,9 @@ export const TAUGHT = ["No, not yet", "Yes, one-on-one or in a salon", "Yes, at 
 export const HOURS = ["Under 5 hours", "5 to 10 hours", "10 to 20 hours", "Over 20 hours"];
 export const NOTICE = ["A few days", "About a week", "Two weeks or more"];
 export const NONCOMPETE = ["No", "Yes", "Not sure"];
+export const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
+export const SOURCES = ["site", "indeed"];
+const POSTAL = /^([A-Za-z]\d[A-Za-z])[ -]?(\d[A-Za-z]\d)$/;
 
 const PER_HOUR = 3;        // applications from one network address
 const IP_HOURS = 24;       // then the address is cleared from the row
@@ -65,7 +71,7 @@ const ago = (ms) => new Date(Date.now() - ms).toISOString();
 
 /* `catalogue` is the build's prices.json: an application can only name
    courses and studios that exist, and the emails give their names. */
-export async function handleTeach(request, env, ctx, catalogue) {
+export async function handleTeach(request, env, ctx, catalogue, careers) {
   const db = env.ENROLMENTS;
   if (!db) return refuse(503, "Applications cannot be sent just now. Please email us instead.");
 
@@ -90,7 +96,16 @@ export async function handleTeach(request, env, ctx, catalogue) {
     const v = given[id];
     if (typeof v === "string" && Object.hasOwn(LEVELS, v) && v !== "no") teach[id] = v;
   }
+  const roles = (careers && careers.roles) || {};
+  const postal = POSTAL.exec(line(b.postal, 10));
   const f = {
+    source: pick(b.source, SOURCES) || "site",
+    role: b.role === "general" ? "general" : (typeof b.role === "string" && Object.hasOwn(roles, b.role) ? b.role : ""),
+    street: line(b.street, 160),
+    city: line(b.city, 80),
+    province: pick(b.province, PROVINCES),
+    postal: postal ? `${postal[1]} ${postal[2]}`.toUpperCase() : "",
+    resumeByEmail: b.resumeByEmail === true,
     name: line(b.name, 120),
     email: line(b.email, 254).toLowerCase(),
     phone: line(b.phone, 40),
@@ -112,22 +127,36 @@ export async function handleTeach(request, env, ctx, catalogue) {
     link: line(b.link, 300),
   };
 
+  if (!f.role) return refuse(400, "Please choose the role you are applying for.", "role");
   if (!f.name) return refuse(400, "Please tell us your full name.", "name");
   if (!ADDRESS.test(f.email)) return refuse(400, "Please check your email address: we contact you there.", "email");
   if (!PHONE.test(f.phone)) return refuse(400, "Please check your phone number.", "phone");
+  if (!f.street) return refuse(400, "Please enter your street address.", "street");
+  if (!f.city) return refuse(400, "Please enter your city.", "city");
+  if (!f.province) return refuse(400, "Please choose your province.", "province");
+  if (!f.postal) return refuse(400, "Please check your postal code, for example A1A 1A1.", "postal");
   if (!f.diploma) return refuse(400, "Please say whether you have a college diploma in esthetics or cosmetology.", "diploma");
-  if (!f.trained) return refuse(400, "Please tell us where you trained and what you finished with.", "trained");
+  if (!f.trained) return refuse(400, "Please tell us what you completed, and when.", "trained");
   if (!f.years) return refuse(400, "Please choose how long you have worked in beauty.", "years");
   if (!f.clients) return refuse(400, "Please say whether you have worked on at least 30 clients.", "clients");
   if (!f.taught) return refuse(400, "Please say whether you have taught before.", "taught");
+  if (f.taught !== TAUGHT[0] && !f.taughtWhere) return refuse(400, "Please tell us where you have taught, and for how long.", "taughtWhere");
   if (!Object.keys(teach).length) return refuse(400, "Please mark at least one course you can teach, or would like to.", "courses");
   if (!f.studios.length) return refuse(400, "Please choose at least one studio you could teach at.", "studios");
   if (!f.hours) return refuse(400, "Please choose how many hours a week you could teach.", "hours");
+  if (!f.unavailable) return refuse(400, "Please tell us the days or times you can't teach, or write none.", "unavailable");
   if (!f.blocks) return refuse(400, "Please say whether full-day blocks work for you.", "blocks");
   if (!f.notice) return refuse(400, "Please choose how much notice you need for class dates.", "notice");
   if (!f.contractor) return refuse(400, "Please answer the question about contract work.", "contractor");
   if (!f.format) return refuse(400, "Please answer the question about how teaching works.", "format");
   if (!f.noncompete) return refuse(400, "Please answer the question about your current employer.", "noncompete");
+  /* Somebody applying from the site has no resume with us yet: a link, or
+     their word that they will reply to the receipt with it attached. Indeed
+     already sent it. */
+  if (f.source === "site" && !f.link && !f.resumeByEmail) {
+    return refuse(400, "Please add a link to your resume, or tick the box to send it by email.", "link");
+  }
+  if (f.source === "indeed") { f.link = ""; f.resumeByEmail = false; }
 
   const ip = request.headers.get("CF-Connecting-IP") || null;
   const now = new Date().toISOString();
@@ -140,14 +169,15 @@ export async function handleTeach(request, env, ctx, catalogue) {
       if ((n?.n || 0) >= PER_HOUR) return refuse(429, "Too many applications from here in the last hour. Please try again later.");
     }
     await db.prepare(
-      `INSERT INTO instructor_applications (id, created_at, name, email, phone, diploma, trained, years, clients,
-         taught, taught_where, courses, studios, hours, unavailable, blocks, notice, contractor, format,
-         noncompete, link, ip, stage, stage_since)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)`,
-    ).bind(id, now, f.name, f.email, f.phone, f.diploma, f.trained, f.years, f.clients,
+      `INSERT INTO instructor_applications (id, created_at, source, role, name, email, phone, street, city, province,
+         postal, diploma, trained, years, clients, taught, taught_where, courses, studios, hours, unavailable,
+         blocks, notice, contractor, format, noncompete, link, resume_by_email, ip, stage, stage_since)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?)`,
+    ).bind(id, now, f.source, f.role, f.name, f.email, f.phone, f.street, f.city, f.province, f.postal,
+           f.diploma, f.trained, f.years, f.clients,
            f.taught, f.taughtWhere || null, JSON.stringify(teach), JSON.stringify(f.studios), f.hours,
-           f.unavailable || null, f.blocks, f.notice, f.contractor, f.format, f.noncompete, f.link || null,
-           ip, now).run();
+           f.unavailable, f.blocks, f.notice, f.contractor, f.format, f.noncompete, f.link || null,
+           f.resumeByEmail ? 1 : 0, ip, now).run();
     /* The purge, on the way out: no application older than a year, and no
        network address older than a day. */
     await db.prepare("DELETE FROM instructor_applications WHERE created_at < ?").bind(ago(KEEP_DAYS * 86400e3)).run();
@@ -168,7 +198,9 @@ export async function handleTeach(request, env, ctx, catalogue) {
     }
     try {
       const r = await env.NOTIFY.instructor({
+        source: f.source, role: f.role === "general" ? "Any instructor role" : line(roles[f.role], 140),
         name: f.name, email: f.email, phone: f.phone,
+        address: `${f.street}, ${f.city} ${f.province} ${f.postal}`, resumeByEmail: f.resumeByEmail,
         diploma: f.diploma, trained: f.trained, years: f.years, clients: f.clients,
         taught: f.taught, taughtWhere: f.taughtWhere,
         /* Course names grouped by answer, in the catalogue's order. */

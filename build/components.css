@@ -876,3 +876,5 @@ h1,h2{text-wrap:balance}
 .tch-seg input[value="no"]:checked+span{background:var(--plum-soft);color:var(--ink)}
 .tch-seg input:focus-visible+span{outline:2px solid var(--vir);outline-offset:-2px}
 .tch-q[aria-invalid="true"] legend,#tch-courses[aria-invalid="true"]{color:var(--plum)}
+.sch-3{display:grid;gap:0 1rem}
+@media (min-width:720px){.sch-3{grid-template-columns:2fr 1fr 1fr}}

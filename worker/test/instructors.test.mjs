@@ -14,6 +14,7 @@ const CATALOGUE = {
   site: 'https://site.example',
   seller: { name: 'National Association of Estheticians Inc.', address: '1 Test St, Testville, ON A1A 1A1', phone: '555-010-0199', email: 'office@example.com' },
 };
+const CAREERS = { roles: { 'role-a': 'Role A' } };
 let told, waits, env;
 function fresh({ notify } = {}) {
   told = []; waits = [];
@@ -26,8 +27,10 @@ function fresh({ notify } = {}) {
 }
 const ctx = { waitUntil: (p) => waits.push(p) };
 const GOOD = {
+  source: 'site', role: 'role-a', street: '701-5 Sample Pl', city: 'Testville', province: 'ON', postal: 'm3c3m8',
+  resumeByEmail: false,
   name: 'Sam Example', email: 'Sam@Inbox.Example.ca', phone: '555-010-0123',
-  diploma: 'yes', trained: 'Esthetics, Sample College, 2019', years: '5 to 10 years', clients: 'yes',
+  diploma: 'yes', trained: 'Esthetics, 2-year program, 2019', years: '5 to 10 years', clients: 'yes',
   taught: 'Yes, at a school or college', taughtWhere: 'Sample College',
   courses: { 'crs-a': 'now', 'crs-b': 'learn', 'crs-c': 'no', 'crs-nope': 'now', 'crs-bad': 'expert' },
   studios: ['loc-y', 'loc-x', 'loc-y', 'loc-zz'], hours: '5 to 10 hours', notice: 'About a week',
@@ -39,7 +42,7 @@ async function apply(body, { ip = '198.51.100.7', raw } = {}) {
   if (ip) headers['CF-Connecting-IP'] = ip;
   const res = await handleTeach(new Request('https://site.example' + TEACH_PATH, {
     method: 'POST', headers, body: raw !== undefined ? raw : JSON.stringify(body),
-  }), env, ctx, CATALOGUE);
+  }), env, ctx, CATALOGUE, CAREERS);
   return { status: res.status, body: await res.json() };
 }
 const rows = () => env.ENROLMENTS.prepare('SELECT * FROM instructor_applications ORDER BY created_at').all().then((r) => r.results);
@@ -52,6 +55,8 @@ let all = await rows();
 check('it is kept', all.length === 1);
 const a = all[0];
 check('...with the contact details', a.name === 'Sam Example' && a.email === 'sam@inbox.example.ca' && a.phone === '555-010-0123');
+check('...the role and which form', a.role === 'role-a' && a.source === 'site');
+check('...the address, with the postal code tidied', a.street === '701-5 Sample Pl' && a.city === 'Testville' && a.province === 'ON' && a.postal === 'M3C 3M8', a.postal);
 check('...the training and experience', a.diploma === 'yes' && a.trained.startsWith('Esthetics') && a.years === '5 to 10 years'
   && a.clients === 'yes' && a.taught === 'Yes, at a school or college' && a.taught_where === 'Sample College');
 check('...only real courses with real answers, "no" left out', a.courses === JSON.stringify({ 'crs-a': 'now', 'crs-b': 'learn' }), a.courses);
@@ -66,11 +71,14 @@ check('...with course names grouped by answer', JSON.stringify(told[0].now) === 
 check('...studios by name', JSON.stringify(told[0].studios) === '["Studio Y","Studio X"]');
 check('...and the seller for the receipt', told[0].seller.address === CATALOGUE.seller.address && told[0].site === 'https://site.example');
 check('...and no network address', !('ip' in told[0]));
+check('...the role by title and the address on one line', told[0].role === 'Role A' && told[0].address === '701-5 Sample Pl, Testville ON M3C 3M8', told[0].address);
 check('not a lead: nothing is written to leads', (await env.ENROLMENTS.prepare('SELECT COUNT(*) AS n FROM leads').first()).n === 0);
 
 /* ------------------------------------------------------------ refused */
 const without = (k, v) => ({ ...GOOD, [k]: v });
 for (const [k, v, field] of [
+  ['role', 'role-zz', 'role'], ['street', '', 'street'], ['city', '', 'city'], ['province', 'XX', 'province'],
+  ['postal', '12345', 'postal'], ['taughtWhere', '', 'taughtWhere'], ['unavailable', '', 'unavailable'], ['link', '', 'link'],
   ['name', '', 'name'], ['email', 'not-an-address', 'email'], ['phone', 'call me', 'phone'],
   ['diploma', 'maybe', 'diploma'], ['trained', '', 'trained'], ['years', 'forever', 'years'],
   ['clients', '', 'clients'], ['taught', '', 'taught'], ['courses', { 'crs-a': 'no' }, 'courses'],
@@ -81,6 +89,19 @@ for (const [k, v, field] of [
   r = await apply(without(k, v));
   check(`refused without a good ${k}`, r.status === 400 && r.body.field === field, JSON.stringify(r));
 }
+fresh();
+r = await apply({ ...GOOD, link: '', resumeByEmail: true });
+check('a site applicant may promise the resume by email instead of a link', r.status === 200 && (await rows())[0].resume_by_email === 1, JSON.stringify(r));
+fresh();
+r = await apply({ ...GOOD, taught: 'No, not yet', taughtWhere: '' });
+check('where they taught is not needed of somebody who has not', r.status === 200, JSON.stringify(r));
+fresh();
+r = await apply({ ...GOOD, source: 'indeed', link: '', resumeByEmail: false });
+all = await rows();
+check('an Indeed applicant needs no resume link (Indeed has it)', r.status === 200 && all[0].source === 'indeed' && all[0].link === null, JSON.stringify(r));
+fresh();
+r = await apply({ ...GOOD, role: 'general' });
+check('"any instructor role" is accepted', r.status === 200 && (await rows())[0].role === 'general');
 fresh();
 check('nothing is kept from a refused application', (await apply(without('name', ''))) && (await rows()).length === 0);
 r = await apply(null, { raw: 'not json' });
@@ -102,10 +123,12 @@ fresh();
 const old = new Date(Date.now() - 400 * 86400e3).toISOString();
 const day = new Date(Date.now() - 2 * 86400e3).toISOString();
 const ins = (id, at) => env.ENROLMENTS.prepare(
-  `INSERT INTO instructor_applications (id, created_at, name, email, phone, diploma, trained, years, clients, taught,
-     courses, studios, hours, blocks, notice, contractor, format, noncompete, ip, stage_since)
-   VALUES (?, ?, 'Old', 'o@example.com', '555-010-0000', 'yes', 'x', '2 to 5 years', 'yes', 'No, not yet',
-     '{}', '[]', 'Under 5 hours', 'yes', 'A few days', 'yes', 'yes', 'No', '203.0.113.9', ?)`).bind(id, at, at).run();
+  `INSERT INTO instructor_applications (id, created_at, source, role, name, email, phone, street, city, province, postal,
+     diploma, trained, years, clients, taught, courses, studios, hours, unavailable, blocks, notice, contractor, format,
+     noncompete, ip, stage_since)
+   VALUES (?, ?, 'site', 'general', 'Old', 'o@example.com', '555-010-0000', '1 Old St', 'Oldtown', 'ON', 'A1A 1A1',
+     'yes', 'x', '2 to 5 years', 'yes', 'No, not yet', '{}', '[]', 'Under 5 hours', 'none', 'yes', 'A few days', 'yes', 'yes',
+     'No', '203.0.113.9', ?)`).bind(id, at, at).run();
 await ins('old', old); await ins('recent', day);
 await apply(GOOD);
 all = await rows();
