@@ -1560,6 +1560,19 @@ def ccard(c):
             f'<h3>{E(c["name"])}</h3><p>{E(c["duration"])}</p>'
             f'<span class="ccard-f"><b class="tnum">{money(c["price"])}</b><small>{kit}</small></span></a>')
 
+CCHIPS_JS = ("<script>(function(){var n=document.querySelector('.cchips'),h=document.querySelector('.hdr'),"
+    "t=document.querySelector('.cchips-sentinel'),r=document.documentElement;if(!n)return;"
+    "var row=n.querySelector('.cchips-row'),links=[].slice.call(n.querySelectorAll('a[href^=\"#\"]'));"
+    "function size(){r.style.setProperty('--hdr-h',(h?h.offsetHeight:0)+'px');r.style.setProperty('--chips-h',n.offsetHeight+'px');}"
+    "size();addEventListener('resize',size);if(!('IntersectionObserver' in window))return;"
+    "new IntersectionObserver(function(es){n.classList.toggle('is-stuck',!es[0].isIntersecting&&es[0].boundingClientRect.top<0);size();},"
+    "{rootMargin:'-'+((h?h.offsetHeight:0)+1)+'px 0px 0px 0px'}).observe(t);"
+    "var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;"
+    "links.forEach(function(a){var on=a.getAttribute('href')==='#'+e.target.id;a.setAttribute('aria-current',on?'true':'false');"
+    "if(on&&row.scrollWidth>row.clientWidth)row.scrollTo({left:a.offsetLeft-row.offsetLeft-16,behavior:'smooth'});});});},"
+    "{rootMargin:'-40% 0px -55% 0px'});"
+    "links.forEach(function(a){var s=document.getElementById(a.getAttribute('href').slice(1));if(s)io.observe(s);});})();</script>")
+
 def page_courses():
     subs = {}
     for c in COURSES: subs.setdefault(c["subject"], []).append(c)
@@ -1586,9 +1599,15 @@ def page_courses():
                       f"certificate of completion, and training dates are set around your schedule.",
                       f'<a class="btn btn-p" href="#{live[0][0]}">Browse by subject</a>'
                       f'<a class="btn btn-o" href="{SITE["booking"]}" rel="noopener">Help me choose</a>')
-            + f'<nav class="cchips" aria-label="Subjects"><div class="wrap"><div class="cchips-row">{chips}</div>'
-              f'<p>Prices are the full course fee before HST. Kits are always optional, so you can bring your own tools.</p></div></nav>'
+            # The subject chips are the page's jump menu (Jules, 16 Dec 2026): centred, sticky
+            # under the header, the subject in view filled in berry. Once stuck they drop the
+            # "from" prices so the bar stays one slim row; on phones it is one swipeable row.
+            # The sentinel sits above the bar, so the bar changing height can't flip it back.
+            + f'<div class="cchips-sentinel" aria-hidden="true"></div>'
+              f'<nav class="cchips" aria-label="Jump to a subject"><div class="wrap"><div class="cchips-row">{chips}</div></div></nav>'
+              f'<p class="cchips-note">Prices are the full course fee before HST. Kits are always optional, so you can bring your own tools.</p>'
             + "".join(secs)
+            + CCHIPS_JS
             + f'<section class="cta-band"><div class="wrap"><div><h2>Not sure where to start?</h2>'
               f'<p>Book a free 15-minute call. We\'ll talk through dates, the kit and what each course covers.</p></div>'
               f'<a class="btn" href="{SITE["booking"]}" rel="noopener">Book a 15-minute call</a></div></section>')
