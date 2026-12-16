@@ -6,3 +6,11 @@
 # nae-site.juliadascout.workers.dev and any version preview of it, never naeinc.ca.
 https://:version.:subdomain.workers.dev/*
   X-Robots-Tag: noindex
+
+# Pages are folders (/courses/, /locations/st-catharines/), served as HTML.
+# Name the character set in the response header too, not only in the page's
+# <meta charset>, so a browser or crawler never has to guess it.
+/
+  Content-Type: text/html; charset=utf-8
+/*/
+  Content-Type: text/html; charset=utf-8

@@ -13,6 +13,8 @@
    Not shown: payments that failed, and the PayPal rows, which are sandbox
    test sales from before Stripe (migrations/0003_stripe.sql). */
 
+import { BOOKABLE, recordedCourses } from "./recorded.js";
+
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -63,8 +65,32 @@ export async function myCourses(request, env, catalogue) {
 
   const studios = (catalogue && catalogue.studios) || {};
   const courses = (catalogue && catalogue.courses) || {};
+  /* Paid in person and recorded by the team, under any of the student's
+     addresses (recorded.js). Shown once per course: an online sale for the
+     same course already speaks for it. */
+  const bought = new Set((rows || []).filter((r) => r.stage !== "refunded").map((r) => r.course_id));
+  const recorded = [];
+  for (const k of await recordedCourses(env.ENROLMENTS, who.email)) {
+    if (bought.has(k.course_id)) continue;
+    bought.add(k.course_id);
+    recorded.push(k);
+  }
+  const fromTeam = recorded.map((k) => {
+    const c = courses[k.course_id];
+    return {
+      courseId: k.course_id,
+      name: (c && c.name) || k.course_id,
+      url: c && c.slug ? `/courses/${c.slug}/` : null,
+      withKit: !!k.kit && !/^(no|0)$/i.test(String(k.kit).trim()),
+      studio: (studios[k.location_id] && studios[k.location_id].name) || null,
+      total: null,
+      currency: "CAD",
+      status: BOOKABLE.has(k.status) ? "Paid" : "Completed",
+      paidAt: null,
+    };
+  });
   return json({
-    courses: (rows || []).map((r) => {
+    courses: [...fromTeam, ...(rows || []).map((r) => {
       const c = courses[r.course_id];
       return {
         courseId: r.course_id,
@@ -77,6 +103,6 @@ export async function myCourses(request, env, catalogue) {
         status: STATUS[r.stage] || "In review",
         paidAt: r.created_at,
       };
-    }),
+    })],
   });
 }
