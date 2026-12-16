@@ -290,6 +290,25 @@
     "crs-makeup-artist-training-on-other": {
       "photo": "media/courses/makeup-artist-training-on-other.jpg",
       "alt": "An instructor guiding a makeup student at the flower wall"
+    },
+    "crs-threading": {
+      "photo": "media/courses/threading.jpg",
+      "alt": "An instructor threading a model's brows"
+    },
+    "crs-basic-body-waxing": {
+      "photo": "media/courses/basic-body-waxing.jpg",
+      "alt": "An instructor removing a wax strip from a model's leg"
+    },
+    "crs-basic-body-wax-and-brazilian": {
+      "photo": "media/courses/basic-body-waxing.jpg",
+      "alt": "An instructor removing a wax strip from a model's leg"
+    }
+  },
+  "extra_photos": {
+    "note": "NAE's own class photos cleared for the site but not on a page yet (Julia, 16 Dec 2026).",
+    "threading-class": {
+      "photo": "media/extra/threading-class.jpg",
+      "alt": "An instructor threading a model's brows at the NAE studio"
     }
   }
 }
