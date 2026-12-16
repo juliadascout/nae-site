@@ -947,3 +947,13 @@ h1,h2{text-wrap:balance}
 .tch-steps{margin:.6rem 0 0;padding-left:1.2rem;display:grid;gap:1rem}
 .tch-steps li>a{display:inline-flex;margin-top:.6rem}
 .tch-steps .btn-google{width:auto}
+
+/* Course photos (content/media.json "course_photos"): on the course cards on
+   /courses/, at the top of each course page, and beside each course on the
+   application to teach. */
+.ccard-p{padding-top:0;overflow:hidden}
+.ccard-img{display:block;width:calc(100% + 2.4rem);margin:0 -1.2rem .55rem;aspect-ratio:4/3;object-fit:cover;background:var(--paper)}
+.c-photo{--pad:clamp(1.1rem,2.2vw,1.7rem);margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 1rem;overflow:hidden;border-radius:12px 12px 0 0}
+.c-photo img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
+.tch-name{display:flex;align-items:center;gap:.6rem}
+.tch-thumb{flex:none;width:44px;height:44px;border-radius:8px;object-fit:cover;background:var(--paper-2)}

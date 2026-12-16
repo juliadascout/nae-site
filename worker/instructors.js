@@ -48,6 +48,19 @@ export const NOTICE = ["A few days", "About a week", "Two weeks or more"];
 export const NONCOMPETE = ["No", "Yes", "Not sure"];
 export const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
 export const SOURCES = ["site", "indeed"];
+
+/* The booking link (Jules, 16 Dec 2026): only for an application that can
+   teach at least two courses, now or with prep, in at least two different
+   subjects. careers.subjects maps course id -> subject (build.py). The link
+   is never in the page; the Worker hands it over only when this holds. */
+export function bookingFor(teach, careers) {
+  const booking = careers && careers.booking;
+  if (!booking) return null;
+  const subjects = (careers && careers.subjects) || {};
+  const can = Object.keys(teach || {}).filter((k) => teach[k] === "now" || teach[k] === "prep");
+  const kinds = new Set(can.map((k) => subjects[k]).filter(Boolean));
+  return can.length >= 2 && kinds.size >= 2 ? booking : null;
+}
 const POSTAL = /^([A-Za-z]\d[A-Za-z])[ -]?(\d[A-Za-z]\d)$/;
 
 const PER_HOUR = 3;        // applications from one network address
@@ -224,13 +237,14 @@ export async function handleTeach(request, env, ctx, catalogue, careers) {
   })();
   if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(telling);
   else await telling;
-  return json({ ok: true });
+  const booking = bookingFor(teach, careers);
+  return json(booking ? { ok: true, booking } : { ok: true });
 }
 
 /* The account page asking whether this account applied to teach. Only for a
    confirmed address (a Google sign-in always is), so nobody can sign up with
-   somebody else's email and see that they applied. Answers the date and the
-   role only - never the answers. */
+   somebody else's email and see that they applied. Answers the date, the
+   role and the booking link if the application earned it - never the answers. */
 export async function handleApplied(request, env, careers) {
   if (request.method !== "GET") return json({ error: "Method not allowed" }, 405);
   const who = await whoIs(request, env);
@@ -240,7 +254,7 @@ export async function handleApplied(request, env, careers) {
   let row = null;
   try {
     row = await db.prepare(
-      "SELECT created_at, role FROM instructor_applications WHERE email = ? ORDER BY created_at DESC LIMIT 1",
+      "SELECT created_at, role, courses FROM instructor_applications WHERE email = ? ORDER BY created_at DESC LIMIT 1",
     ).bind(String(who.email).toLowerCase()).first();
   } catch (e) {
     return json({ applied: false });
@@ -250,6 +264,6 @@ export async function handleApplied(request, env, careers) {
   return json({
     applied: true, at: row.created_at,
     role: roles[row.role] || null,
-    booking: (careers && careers.booking) || null,
+    booking: bookingFor((() => { try { return JSON.parse(row.courses || "{}"); } catch (e) { return {}; } })(), careers),
   });
 }
