@@ -179,7 +179,7 @@ export function liveCards(catalogue, rows, today = torontoNow().slice(0, 10),
         ? `<label class="agree"><input type="checkbox" data-kit><span>Add the kit (+${money(c.kitCost)}, yours to keep)</span></label>` : "";
       const buy = o
         ? `<p class="bf-price"><b class="tnum">${money(o.price)}</b> <span>+ HST</span></p>
-        <p class="bf-was">Regular ${money(c.price)}</p>
+        <p class="bf-was">Workshop price for this date &middot; regular ${money(c.price)}</p>
         <input type="hidden" data-studio value="${E(k.studio)}">
         ${kit}
         <button class="btn btn-p bf-go" type="button" data-go>Reserve My Spot</button>

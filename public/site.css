@@ -800,6 +800,7 @@ h1,h2{text-wrap:balance}
 .bf-more{margin-top:.6rem;font-size:.88rem;text-align:center}
 .bf-min{margin:.45rem 0 0;font-size:.82rem;color:var(--muted);text-align:center}
 .bf-min-full{margin:1rem 0}
+.bf-note{margin:-.5rem 0 .9rem;font-size:.82rem;color:var(--muted)}
 .bf-code{padding:1.25rem;display:grid;gap:.5rem;justify-items:start}
 .bf-code h2{font-size:1.25rem;margin:0}
 .bf-code p{margin:0}
