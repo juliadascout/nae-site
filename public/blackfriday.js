@@ -1,7 +1,10 @@
 /* Prescheduled workshops (/classes/ and the regional pages, worker/blackfriday.js).
 
-   "Reserve My Spot" sends the workshop, the studio and the kit choice to the
-   checkout; the Worker decides the price and opens Stripe's page. Back from
+   "Reserve My Spot" sends the workshop, the studio, the kit choice and the
+   buyer's email to the checkout; the Worker decides the price and opens
+   Stripe's page. The email is asked for here first, as on the course pages
+   (checkout.js), so a reservation that is never paid still leaves somebody
+   staff can follow up (worker/stripe.js noteLead). Back from
    Stripe (?paid=...), the page says what happened, and a paid workshop is
    counted once in analytics. The booking and the email come from Stripe's
    signed webhook, never from this page. */
@@ -21,15 +24,45 @@
     if (typeof window.gtag === "function") window.gtag("event", name, params || {});
     if (typeof window.naeMeta === "function") window.naeMeta(name, params || {});
   }
+  /* The email, once for the page, above the workshops. It goes on to Stripe so
+     the buyer does not type it twice. The pattern is the Worker's own
+     (stripe.js buyerEmail): an address it would drop is refused here too. */
+  var EMAIL_OK = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
+  var cards = root.querySelectorAll("[data-offer]");
+  var emailInput = null;
+  if (cards.length) {
+    var lab = document.createElement("label");
+    lab.className = "co-where bf-email";
+    var cap = document.createElement("span");
+    cap.textContent = "Your email";
+    emailInput = document.createElement("input");
+    emailInput.type = "email";
+    emailInput.id = "bf-email";
+    emailInput.name = "email";
+    emailInput.autocomplete = "email";
+    emailInput.required = true;
+    emailInput.maxLength = 254;
+    emailInput.placeholder = "you@example.com";
+    lab.appendChild(cap);
+    lab.appendChild(emailInput);
+    var list = root.querySelector("[data-live-classes]") || cards[0].parentNode;
+    list.parentNode.insertBefore(lab, list);
+  }
   function cad(v) { return Number(v).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
-  root.querySelectorAll("[data-offer]").forEach(function (card) {
+  cards.forEach(function (card) {
     var go = card.querySelector("[data-go]");
     go.addEventListener("click", function () {
       var offer = card.getAttribute("data-offer");
       var kit = card.querySelector("[data-kit]");
+      var email = emailInput.value.trim();
+      if (!EMAIL_OK.test(email) || !emailInput.checkValidity()) {
+        say("Please enter your email above, so we can send your booking details.", "error");
+        emailInput.focus();
+        return;
+      }
       var body = { offer: offer, locationId: card.querySelector("[data-studio]").value, withKit: !!(kit && kit.checked),
-                  source: window.naeSource ? window.naeSource() : null };
+                  email: email, source: window.naeSource ? window.naeSource() : null };
       go.disabled = true; go.textContent = "Opening checkout…"; say("");
       track("begin_checkout", { items: [{ item_id: offer, item_name: card.querySelector("h2").textContent }] });
       fetch("/api/checkout/session", {

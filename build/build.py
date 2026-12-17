@@ -3739,7 +3739,16 @@ open(f"{OUT}/robots.txt","w").write(
 if REDIRECTS and not BASE:
     with open(os.path.join(OUT, "_redirects"), "w", encoding="utf-8") as fh:
         fh.write("# Generated from content/redirects.csv by build/build.py. Edit that file, not this one.\n")
-        fh.writelines(f"{a} {b} 301\n" for a, b in REDIRECTS.items())
+        # Most old addresses end in "/", and a link, an ad or a typed address
+        # often leaves it off (/scholarship); that form answered 404. Every
+        # rule that ends in "/" also gets its bare twin, same target, same
+        # status - unless the list already has a rule for it. "/" itself has
+        # no twin. Worker tests check the pairs (worker/test/redirects.test.mjs).
+        for _a, _b in REDIRECTS.items():
+            fh.write(f"{_a} {_b} 301\n")
+            _twin = _a.rstrip("/")
+            if _a.endswith("/") and _twin and _twin not in REDIRECTS:
+                fh.write(f"{_twin} {_b} 301\n")
 
 gen_n = len(PAGES)
 print(f"generated from data : {gen_n}")

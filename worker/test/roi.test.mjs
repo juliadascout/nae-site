@@ -39,6 +39,10 @@ await sale('2026-12-08T15:00:00.000Z', 339, 39, 'paid', 'meta_ads');
 await sale('2026-12-09T15:00:00.000Z', 113, 13, 'paid', null);
 await sale('2026-12-09T16:00:00.000Z', 226, 26, 'refunded', 'search');
 await sale('2026-12-09T17:00:00.000Z', 999, 99, 'paid', null, 'simulated');
+/* A staff test purchase as simulate.js writes it: a made-up "cs_test_SIM..." session
+   and provider 'simulated'. Whatever its total, it is not a sale. */
+await db.prepare(`INSERT INTO enrolments (id, created_at, course_id, course_name, total, tax, stage, stage_since, provider, channel, stripe_session_id)
+  VALUES ('SIM1', '2026-12-09T18:00:00.000Z', 'crs-a', 'A', 4321, 497, 'paid', '2026-12-09T18:00:00.000Z', 'simulated', 'meta_ads', 'cs_test_SIM123456789')`).run();
 await db.prepare(`INSERT INTO student_courses (id, lead_id, status, paid, cost, source, created_at, updated_at) VALUES ('C1', 'L1', 'active', 'yes', '$1,200.00', 'manual', '2026-12-08T15:00:00Z', '2026-12-08T15:00:00Z')`).run();
 await booking('2026-12-08T10:00', 'a@example.ca');
 await booking('2026-12-08T10:00', 'B@example.ca');
@@ -68,6 +72,10 @@ check('new leads, by channel; not imports or tests', w.leads.total === 3 && w.le
 check('a Sunday-night lead is in the week before', prev.leads.total === 1 && prev.leads.by.search === 1);
 check('paid enrolments, not test purchases', w.enrolments.total === 2 && w.enrolments.by.meta_ads === 1 && w.enrolments.by.unknown === 1, JSON.stringify(w.enrolments));
 check('revenue is without HST', w.enrolments.revenue === 400 && w.enrolments.revenueBy.meta_ads === 300);
+check('a simulated test purchase (cs_test_SIM..., provider simulated) is in no total or revenue',
+  (await db.prepare(`SELECT COUNT(*) AS n FROM enrolments WHERE stripe_session_id LIKE 'cs_test_SIM%' AND provider = 'simulated'`).first()).n === 1
+  && w.enrolments.total === 2 && w.enrolments.revenue === 400 && w.enrolments.revenueBy.meta_ads === 300 && w.enrolments.by.meta_ads === 1
+  && w.enrolments.refunded === 1, JSON.stringify(w.enrolments));
 check('a refund is counted as a refund', w.enrolments.refunded === 1 && w.enrolments.refundedAmount === 200);
 check('payments marked paid in the apps', w.otherPayments.count === 1 && w.otherPayments.amount === 1200);
 check('classes: one per course, place and time; students counted once', w.classes.run === 2 && w.classes.students === 3, JSON.stringify(w.classes));

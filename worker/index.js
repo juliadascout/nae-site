@@ -9,7 +9,7 @@ import { SIMULATE_PATH, handleTestPurchase, isSimulated, simulatedStatus } from 
 import { BOOKING_PREFIX, handleBooking } from "./booking.js";
 import bookingConfig from "./booking-config.json";
 import classes from "./classes.json";
-import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook, health } from "./stripe.js";
+import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook, health, logSessionFailure } from "./stripe.js";
 import { BF_PATH } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
 import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
@@ -202,18 +202,24 @@ export default {
         });
       }
       if (path === "/api/checkout/session" && request.method === "POST") {
-        if (!checkoutReady(env)) return fail(503, "Checkout is not open yet");
+        /* What was asked for, read once: the second-course answer below uses
+           it, and so does the log line for a session that could not be made. */
+        const peek = await request.clone().json().catch(() => ({}));
+        const refuse = (status, message, detail) => {
+          logSessionFailure(status, detail || message, peek);
+          return fail(status, message, detail);
+        };
+        if (!checkoutReady(env)) return refuse(503, "Checkout is not open yet");
         try {
           /* The same second-course answer the quote gave, worked out again
              here: the page's word for it is never taken. */
-          const peek = await request.clone().json().catch(() => ({}));
           const sc = peek && !peek.offer ? await secondCourse(request, env, String(peek.courseId || ""), prices) : { eligible: false };
           const priced = (id, kit) => quote(id, kit, { secondCourse: sc.eligible, credit: sc.credit });
           const r = await createSession(request, env, priced, url.origin + base, (await live()).catalogue,
             sc.eligible ? { secondCourse: true, email: sc.email } : {});
-          return r.error ? fail(r.status, r.error) : json({ url: r.url });
+          return r.error ? refuse(r.status, r.error) : json({ url: r.url });
         } catch (e) {
-          return fail(502, "Could not start the payment", e.message);
+          return refuse(502, "Could not start the payment", e.message);
         }
       }
       if (path === "/api/checkout/session" && request.method === "GET") {

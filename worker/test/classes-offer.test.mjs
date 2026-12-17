@@ -75,6 +75,62 @@ check('...at the promo price, whatever the request says', p.get('line_items[0][p
 check('...with no promotion code box', p.get('allow_promotion_codes') === 'false');
 check('...and the buyer comes back to the classes page', p.get('success_url') === 'https://beautycourse.ca/classes/?paid={CHECKOUT_SESSION_ID}', p.get('success_url'));
 
+/* The email asked for on /classes/ (assets/blackfriday.js): a reservation that
+   is never paid still leaves a lead, with a "checkout started" line, and the
+   email goes on to Stripe. Without one (an old cached page) nothing is made. */
+check('a class reserved with no email records no lead', !(await env.ENROLMENTS.prepare('SELECT 1 FROM leads').first()));
+res = await post('/api/checkout/session', { offer: tw.id, locationId: 'loc-rch', withKit: false, email: '  Sam.Reserve@Example.ca ',
+  source: { utm_source: 'instagram', utm_medium: 'social' } });
+body = await res.json();
+check('a class reserved with an email still goes to Stripe', res.status === 200 && /checkout\.stripe\.com/.test(body.url), JSON.stringify(body));
+check('...with the email handed to Stripe, trimmed', lastSession().get('customer_email') === 'Sam.Reserve@Example.ca', lastSession().get('customer_email'));
+const reserved = await env.ENROLMENTS.prepare("SELECT id, stage, source, course_id, location_id FROM leads WHERE email = 'sam.reserve@example.ca'").first();
+check('...and a lead is recorded before payment, for that course and studio',
+  reserved && reserved.stage === 'new' && reserved.source === 'checkout' && reserved.course_id === tw.courseId && reserved.location_id === 'loc-rch', JSON.stringify(reserved));
+const reservedEvent = reserved && await env.ENROLMENTS.prepare("SELECT kind, detail FROM lead_events WHERE lead_id = ? AND kind = 'checkout started'").bind(reserved.id).first();
+check('...with a "checkout started" line, not paid yet', reservedEvent && /not paid yet/.test(reservedEvent.detail), JSON.stringify(reservedEvent));
+res = await post('/api/checkout/session', { offer: tw.id, locationId: 'loc-rch', withKit: false, email: 'not an email' });
+check('a malformed email makes no second lead', res.status === 200 && (await env.ENROLMENTS.prepare('SELECT COUNT(*) AS n FROM leads').first()).n === 1);
+
+/* The page script itself, in a bare-bones DOM: it asks for the email, blocks
+   Reserve My Spot until there is a good one, and sends it with the request. */
+{
+  const { runInNewContext } = await import('node:vm');
+  const mk = () => ({ children: [], value: '', hidden: false, attrs: {}, appendChild(c) { this.children.push(c); return c; },
+    setAttribute(k, v) { this.attrs[k] = v; }, scrollIntoView() {}, focus() { this.focused = true; },
+    checkValidity() { return /^[^\s@]+@[^\s@]+$/.test(this.value.trim()); }, addEventListener(t, f) { this.on = f; } });
+  const msg = mk(), go = mk(), list = mk(), studio = { value: 'loc-rch' }, grid = mk();
+  const inserted = [];
+  list.parentNode = { insertBefore: (n, ref) => inserted.push([n, ref]) };
+  const card = { querySelector: (q) => ({ '[data-go]': go, '[data-kit]': null, '[data-studio]': studio, h2: { textContent: 'Threading' } })[q],
+    getAttribute: () => tw.id };
+  const root = { querySelector: (q) => (q === '[data-msg]' ? msg : q === '[data-live-classes]' ? list : null), querySelectorAll: () => [card] };
+  const sent = [];
+  runInNewContext(readFileSync(new URL('../../assets/blackfriday.js', import.meta.url), 'utf8'), {
+    document: { getElementById: () => root, createElement: mk },
+    window: { naeSource: () => ({ utm_source: 'instagram' }) },
+    location: { search: '', pathname: '/classes/', assign() {} }, history: { replaceState() {} },
+    URLSearchParams, sessionStorage: {},
+    fetch: async (u, init) => { sent.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ url: 'https://checkout.stripe.com/x' }) }; },
+  });
+  const field = inserted[0] && inserted[0][0];
+  const input = field && field.children[1];
+  check('/classes/ asks for the email once, above the workshops, in the course pages\' field',
+    field && field.className === 'co-where bf-email' && inserted[0][1] === list && input.type === 'email' && input.required
+    && input.autocomplete === 'email' && input.name === 'email');
+  go.on();
+  check('...Reserve My Spot with no email is blocked with a message, and sends nothing', sent.length === 0 && msg.hidden === false
+    && /email/i.test(msg.textContent) && input.focused === true, msg.textContent);
+  input.value = 'a@b';
+  go.on();
+  check('...an address the Worker would drop is blocked too', sent.length === 0);
+  input.value = ' sam@inbox.example.ca ';
+  go.on();
+  check('...a good one goes to the checkout as "email", trimmed, with the offer and the source',
+    sent.length === 1 && sent[0].email === 'sam@inbox.example.ca' && sent[0].offer === tw.id && sent[0].locationId === 'loc-rch'
+    && sent[0].source && sent[0].source.utm_source === 'instagram', JSON.stringify(sent));
+}
+
 /* Paid: the three-day class books all three days. */
 const total = Math.round(1500 * 1.13 * 100);
 const session = {

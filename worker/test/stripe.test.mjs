@@ -49,11 +49,13 @@ const totalCents = Math.round((sub + tax) * 100);
 const calls = [];
 let taxRate = { id: 'txr_test_hst', percentage: 13, inclusive: false, active: true, display_name: 'HST' };
 let existingRates = [];
+let stripeRefuses = null;   // a message: Stripe answers the session call with this error
 const createdRates = [];
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
   calls.push({ url: u, method: init.method, headers: init.headers || {}, body: init.body ? new URLSearchParams(init.body) : null });
   if (u.endsWith('/v1/checkout/sessions') && init.method === 'POST') {
+    if (stripeRefuses) return new Response(JSON.stringify({ error: { type: 'invalid_request_error', message: stripeRefuses } }), { status: 400 });
     return new Response(JSON.stringify({ id: 'cs_test_NEW123456789', url: 'https://checkout.stripe.com/c/pay/cs_test_NEW123456789' }), { status: 200 });
   }
   const m = u.match(/\/v1\/checkout\/sessions\/(cs_[^/?]+)$/);
@@ -183,6 +185,38 @@ env.CHECKOUT_ENABLED = 'false';
 res = await post('/api/checkout/session', { courseId });
 check('nothing is made while checkout is shut', res.status === 503);
 env.CHECKOUT_ENABLED = 'true';
+
+/* A session that could not be made leaves one structured line in the Worker
+   log (status, reason, which course or offer), with nothing about the buyer. */
+{
+  const lines = [], keepLog = console.log, keepErr = console.error;
+  console.log = (...a) => lines.push(a.join(' ')); console.error = () => {};
+  const mine = () => lines.filter((l) => l.includes('checkout_session_failed')).map((l) => JSON.parse(l));
+  const buyer = 'sam.logtest@example.ca';
+  const tries = async (what, p, status, want) => {
+    lines.length = 0;
+    const r = await post('/api/checkout/session', { email: buyer, name: 'Sam Logtest', ...p });
+    const got = mine();
+    check(`a failed session is logged once: ${what}`, r.status === status && got.length === 1 && got[0].evt === 'checkout_session_failed'
+      && got[0].status === status && typeof got[0].reason === 'string' && got[0].reason.length > 0 && Object.entries(want).every(([k, v]) => got[0][k] === v),
+      `${r.status} ${JSON.stringify(got)}`);
+    check('...and the buyer\'s email and name are not in it', !lines.join('\n').includes(buyer) && !/Logtest/i.test(lines.join('\n')));
+  };
+  await tries('unknown course', { courseId: 'crs-nope' }, 400, { course_id: 'crs-nope' });
+  await tries('a course at the cap', { courseId: cappedId }, 400, { course_id: cappedId });
+  await tries('unknown offer', { offer: 'cls-nope', locationId: studioId }, 400, { offer: 'cls-nope', reason: 'Unknown offer' });
+  stripeRefuses = `Invalid email address: ${buyer}`;
+  await tries('Stripe refuses it', { courseId, withKit: false, locationId: studioId }, 502, { course_id: courseId });
+  check('...with Stripe\'s reason kept and the address inside it stripped', /Invalid email address: \[email\]/.test(mine()[0].reason), JSON.stringify(mine()));
+  stripeRefuses = null;
+  env.CHECKOUT_ENABLED = 'false';
+  await tries('checkout shut', { courseId }, 503, { course_id: courseId, reason: 'Checkout is not open yet' });
+  env.CHECKOUT_ENABLED = 'true';
+  lines.length = 0;
+  res = await post('/api/checkout/session', { courseId, withKit: false, locationId: studioId, email: buyer });
+  check('a session that opens logs no failure', res.status === 200 && mine().length === 0);
+  console.log = keepLog; console.error = keepErr;
+}
 
 /* ------------------------------------------------- coming back to the site */
 const madeBefore = (await env.ENROLMENTS.prepare('SELECT COUNT(*) AS n FROM enrolments').first()).n;
