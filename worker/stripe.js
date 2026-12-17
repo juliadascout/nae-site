@@ -119,6 +119,21 @@ const itemsFromTag = (s) => String(s || "").split("|").filter(Boolean).map((p) =
   return { label: p.slice(0, i), value: p.slice(i + 1) };
 });
 
+/* One structured line for every checkout session that was not made (index.js
+   calls this on each non-200 from POST /api/checkout/session), so a failed
+   attempt shows in the Worker logs: which status, why, and for which course
+   or workshop. Nothing about the buyer goes in it - no email, name or IP -
+   and anything email-shaped is stripped from the reason, because Stripe's
+   own error text can quote the address it refused. */
+const scrub = (t, max) => String(t == null ? "" : t).replace(/\S*@\S*/g, "[email]").slice(0, max);
+export function logSessionFailure(status, reason, asked) {
+  const a = asked && typeof asked === "object" ? asked : {};
+  const line = { evt: "checkout_session_failed", status, reason: scrub(reason, 200) };
+  if (typeof a.offer === "string" && a.offer) line.offer = scrub(a.offer, 60);
+  else if (typeof a.courseId === "string" && a.courseId) line.course_id = scrub(a.courseId, 60);
+  console.log(JSON.stringify(line));
+}
+
 /* POST /api/checkout/session { courseId, withKit, locationId, returnPath }
    or, for a prescheduled workshop, { offer, locationId, withKit }
    -> { url } of Stripe's hosted payment page. */
