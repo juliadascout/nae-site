@@ -176,6 +176,19 @@ check('...and no marketing consent is assumed from it', !(await env.ENROLMENTS.p
 res = await post('/api/checkout/session', { courseId, email: 'not an email' });
 const badMail = calls.filter((c) => c.url.endsWith('/v1/checkout/sessions') && c.method === 'POST').pop().body;
 check('a malformed email is not sent to Stripe and makes no lead', res.status === 200 && !badMail.has('customer_email'));
+check('Stripe\'s page says who is being paid, under the Pay button',
+  /^You're paying National Association of Estheticians Inc\. \(beautycourse\.ca\)/.test(withMail.get('custom_text[submit][message]') || ''), withMail.get('custom_text[submit][message]'));
+
+/* The unticked "email me" box (CASL express consent): only a real true, and
+   only with a good address, records consent. It has no end date. */
+await post('/api/checkout/session', { courseId, email: 'news.yes@example.ca', news: true });
+const yes = await env.ENROLMENTS.prepare("SELECT kind, expires_at FROM consents WHERE email = 'news.yes@example.ca'").all();
+check('a ticked box records express consent, with no end date',
+  yes.results.length === 1 && yes.results[0].kind === 'express' && yes.results[0].expires_at === null, JSON.stringify(yes.results));
+await post('/api/checkout/session', { courseId, email: 'news.str@example.ca', news: 'true' });
+check('...a string "true" is not a tick', !(await env.ENROLMENTS.prepare("SELECT 1 FROM consents WHERE email = 'news.str@example.ca'").first()));
+await post('/api/checkout/session', { courseId, email: 'not an email', news: true });
+check('...and a tick with no good address records nothing', !(await env.ENROLMENTS.prepare("SELECT 1 FROM consents WHERE email = 'not an email'").first()));
 
 res = await post('/api/checkout/session', { courseId: 'crs-nope' });
 check('an unknown course is refused', res.status === 400);

@@ -29,7 +29,7 @@
      (stripe.js buyerEmail): an address it would drop is refused here too. */
   var EMAIL_OK = /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/;
   var cards = root.querySelectorAll("[data-offer]");
-  var emailInput = null;
+  var emailInput = null, newsBox = null;
   if (cards.length) {
     var lab = document.createElement("label");
     lab.className = "co-where bf-email";
@@ -47,6 +47,22 @@
     lab.appendChild(emailInput);
     var list = root.querySelector("[data-live-classes]") || cards[0].parentNode;
     list.parentNode.insertBefore(lab, list);
+    /* Unticked: ticking it is CASL express consent (see checkout.js). */
+    var newsLab = document.createElement("label");
+    newsLab.className = "co-news";
+    newsBox = document.createElement("input");
+    newsBox.type = "checkbox";
+    newsBox.id = "bf-news";
+    newsBox.name = "news";
+    newsLab.appendChild(newsBox);
+    newsLab.appendChild(document.createTextNode(" Email me about this course and NAE news. Unsubscribe anytime."));
+    list.parentNode.insertBefore(newsLab, list);
+    /* Who they are paying, before Stripe's page on another address (the same
+       line as the course pages). */
+    var who = document.createElement("p");
+    who.className = "co-policy bf-who";
+    who.textContent = "You're booking with National Association of Estheticians Inc., the same school as naeinc.ca. Payment continues on Stripe's secure checkout page.";
+    list.parentNode.insertBefore(who, list);
   }
   function cad(v) { return Number(v).toLocaleString("en-CA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
 
@@ -62,7 +78,7 @@
         return;
       }
       var body = { offer: offer, locationId: card.querySelector("[data-studio]").value, withKit: !!(kit && kit.checked),
-                  email: email, source: window.naeSource ? window.naeSource() : null };
+                  email: email, news: !!(newsBox && newsBox.checked), source: window.naeSource ? window.naeSource() : null };
       go.disabled = true; go.textContent = "Opening checkout…"; say("");
       track("begin_checkout", { items: [{ item_id: offer, item_name: card.querySelector("h2").textContent }] });
       fetch("/api/checkout/session", {

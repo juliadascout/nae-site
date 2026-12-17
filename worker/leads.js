@@ -100,6 +100,14 @@ export async function noteLead(env, f) {
       if (moved) await addEvent(env, id, "stage", `${found.stage} → ${stage}`);
     }
     if (f.event) await addEvent(env, id, f.event.kind, f.event.detail);
+    /* CASL express consent: an unticked box the person ticked (course news).
+       It lasts until withdrawn, so it has no end date. */
+    if (f.consent === "express") {
+      await db.prepare(
+        `INSERT INTO consents (id, lead_id, email, kind, given_at, expires_at, source)
+         VALUES (?, ?, ?, 'express', ?, NULL, ?)`,
+      ).bind(crypto.randomUUID(), id, email, now, f.source || null).run();
+    }
     if (f.consent && IMPLIED_MONTHS[f.consent]) {
       await db.prepare(
         `INSERT INTO consents (id, lead_id, email, kind, given_at, expires_at, source)
