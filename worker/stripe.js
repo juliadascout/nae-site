@@ -173,6 +173,9 @@ export async function createSession(request, env, quote, origin, catalogue = {},
   const buyerEmail = typeof body.email === "string" && /^[^\s@]{1,64}@[^\s@]+\.[^\s@]{2,}$/.test(body.email.trim())
     ? body.email.trim().slice(0, 254) : null;
   const customerEmail = (meta.second_course && email) ? email : buyerEmail;
+  /* The unticked "email me" box next to the email field (CASL express
+     consent). Only a real true counts, and only with an address. */
+  const news = body.news === true && !!buyerEmail;
   const taxRate = await hstRate(env);
 
   const session = await stripe(env, "POST", "/checkout/sessions", {
@@ -211,6 +214,10 @@ export async function createSession(request, env, quote, origin, catalogue = {},
       dropdown: { options: HEARD.map(([value, label]) => ({ value, label })) },
     }],
     metadata: meta,
+    /* Stripe's page is on another address (checkout.stripe.com). Say who is
+       being paid, under the Pay button, so the change of address is not a
+       surprise (17 Dec funnel review: most buyers left that page untouched). */
+    custom_text: { submit: { message: "You're paying National Association of Estheticians Inc. (beautycourse.ca). Stripe handles the payment securely for us." } },
     /* On the payment too: refunds and disputes arrive naming the payment,
        and this says which course it was without a lookup. */
     payment_intent_data: { metadata: { course_id: courseId, with_kit: meta.with_kit, ...(offerId ? { offer: offerId } : {}),
@@ -225,6 +232,7 @@ export async function createSession(request, env, quote, origin, catalogue = {},
       /* Where they came from (channel.js), for the ROI sheet. */
       channel: channelOf(unpackSource(src)), src: src ? JSON.stringify(unpackSource(src)) : null,
       event: { kind: "checkout started", detail: `Opened Stripe checkout for ${q.items[0].name}${withKit ? " with kit" : ""}${total ? ` (${total} ${q.amount.currency_code})` : ""}, not paid yet` },
+      ...(news ? { consent: "express" } : {}),
     });
   }
   return { status: 200, url: session.url, id: session.id };

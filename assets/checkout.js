@@ -66,7 +66,7 @@
     return studios.length === 1 ? studios[0].id : null;
   }
   var wantKit = false;
-  var panel, summary, buttons, payButton, emailInput;
+  var panel, summary, buttons, payButton, emailInput, newsBox;
 
   /* "1,017.00": the server's amount, only punctuated, never recomputed. */
   function cad(v) {
@@ -198,6 +198,18 @@
     emailInput.placeholder = "you@example.com";
     mailLab.appendChild(emailInput);
     panel.appendChild(mailLab);
+    /* Unticked: ticking it is CASL express consent, so Kalleigh's follow-up
+       drafts can include this person if they don't finish (nae-inc
+       followups.js). Without it, nobody is emailed about an unfinished checkout. */
+    var newsLab = document.createElement("label");
+    newsLab.className = "co-news";
+    newsBox = document.createElement("input");
+    newsBox.type = "checkbox";
+    newsBox.id = "co-news";
+    newsBox.name = "news";
+    newsLab.appendChild(newsBox);
+    newsLab.appendChild(document.createTextNode(" Email me about this course and NAE news. Unsubscribe anytime."));
+    panel.appendChild(newsLab);
 
     summary = panel.appendChild(el("div", "co-sum"));
 
@@ -300,6 +312,7 @@
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ courseId: courseId, withKit: wantKit, locationId: chosenLocation(),
                              returnPath: location.pathname, email: email,
+                             news: !!(newsBox && newsBox.checked),
                              /* Where they came from (src.js), for the ROI sheet. */
                              source: window.naeSource ? window.naeSource() : null })
     })

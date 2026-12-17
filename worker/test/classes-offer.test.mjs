@@ -91,6 +91,10 @@ const reservedEvent = reserved && await env.ENROLMENTS.prepare("SELECT kind, det
 check('...with a "checkout started" line, not paid yet', reservedEvent && /not paid yet/.test(reservedEvent.detail), JSON.stringify(reservedEvent));
 res = await post('/api/checkout/session', { offer: tw.id, locationId: 'loc-rch', withKit: false, email: 'not an email' });
 check('a malformed email makes no second lead', res.status === 200 && (await env.ENROLMENTS.prepare('SELECT COUNT(*) AS n FROM leads').first()).n === 1);
+check('...the reservation with the box unticked records no consent', !(await env.ENROLMENTS.prepare("SELECT 1 FROM consents WHERE email = 'sam.reserve@example.ca'").first()));
+res = await post('/api/checkout/session', { offer: tw.id, locationId: 'loc-rch', withKit: false, email: 'kim.news@example.ca', news: true });
+const kimConsent = await env.ENROLMENTS.prepare("SELECT kind, expires_at FROM consents WHERE email = 'kim.news@example.ca'").first();
+check('a class reserved with the box ticked records express consent', res.status === 200 && kimConsent && kimConsent.kind === 'express' && kimConsent.expires_at === null, JSON.stringify(kimConsent));
 
 /* The page script itself, in a bare-bones DOM: it asks for the email, blocks
    Reserve My Spot until there is a good one, and sends it with the request. */
@@ -107,7 +111,7 @@ check('a malformed email makes no second lead', res.status === 200 && (await env
   const root = { querySelector: (q) => (q === '[data-msg]' ? msg : q === '[data-live-classes]' ? list : null), querySelectorAll: () => [card] };
   const sent = [];
   runInNewContext(readFileSync(new URL('../../assets/blackfriday.js', import.meta.url), 'utf8'), {
-    document: { getElementById: () => root, createElement: mk },
+    document: { getElementById: () => root, createElement: mk, createTextNode: (t) => ({ textContent: t }) },
     window: { naeSource: () => ({ utm_source: 'instagram' }) },
     location: { search: '', pathname: '/classes/', assign() {} }, history: { replaceState() {} },
     URLSearchParams, sessionStorage: {},
@@ -118,6 +122,11 @@ check('a malformed email makes no second lead', res.status === 200 && (await env
   check('/classes/ asks for the email once, above the workshops, in the course pages\' field',
     field && field.className === 'co-where bf-email' && inserted[0][1] === list && input.type === 'email' && input.required
     && input.autocomplete === 'email' && input.name === 'email');
+  const box = inserted[1] && inserted[1][0], who = inserted[2] && inserted[2][0];
+  const tick = box && box.children[0];
+  check('...then an unticked "email me" box, and who they are booking with',
+    box && box.className === 'co-news' && tick.type === 'checkbox' && tick.id === 'bf-news' && !tick.checked
+    && who && /National Association of Estheticians Inc\./.test(who.textContent) && /Stripe/.test(who.textContent));
   go.on();
   check('...Reserve My Spot with no email is blocked with a message, and sends nothing', sent.length === 0 && msg.hidden === false
     && /email/i.test(msg.textContent) && input.focused === true, msg.textContent);
@@ -129,6 +138,10 @@ check('a malformed email makes no second lead', res.status === 200 && (await env
   check('...a good one goes to the checkout as "email", trimmed, with the offer and the source',
     sent.length === 1 && sent[0].email === 'sam@inbox.example.ca' && sent[0].offer === tw.id && sent[0].locationId === 'loc-rch'
     && sent[0].source && sent[0].source.utm_source === 'instagram', JSON.stringify(sent));
+  check('...with news false while the box is unticked', sent[0].news === false);
+  tick.checked = true;
+  go.on();
+  check('...and true once ticked', sent.length === 2 && sent[1].news === true, JSON.stringify(sent[1]));
 }
 
 /* Paid: the three-day class books all three days. */
