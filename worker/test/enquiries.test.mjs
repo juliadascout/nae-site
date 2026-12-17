@@ -14,7 +14,8 @@ const CATALOGUE = {
   seller: { name: 'National Association of Estheticians Inc.', address: '1 Test St, Testville, ON A1A 1A1', phone: '555-010-0199', email: 'office@example.com' },
 };
 let told, waits, env;
-function fresh({ notify } = {}) {
+async function fresh({ notify } = {}) {
+  if (waits) await Promise.allSettled(waits);
   told = []; waits = [];
   env = {
     ENROLMENTS: makeDb(SCHEMA),
@@ -39,7 +40,7 @@ async function ask(body, { ip = '198.51.100.7', raw } = {}) {
 const rows = () => env.ENROLMENTS.prepare('SELECT * FROM enquiries ORDER BY created_at').all().then((r) => r.results);
 
 /* ------------------------------------------------------------- a question */
-fresh();
+await fresh();
 let r = await ask(GOOD);
 check('a question is accepted', r.status === 200 && r.body.ok === true, JSON.stringify(r));
 let all = await rows();
@@ -76,28 +77,28 @@ await ask({ ...GOOD, email: 'alex@inbox.example.ca', message: 'One more thing' }
 await Promise.all(waits);
 check('asking again is the same lead, not a second one', (await leads()).length === 1);
 
-fresh();
+await fresh();
 r = await ask({ ...GOOD, phone: '', courseId: '' });
 check('phone and course are optional', r.status === 200 && (await rows())[0]?.phone === null && (await rows())[0]?.course_id === null);
-fresh();
+await fresh();
 r = await ask({ ...GOOD, courseId: 'crs-not-a-course' });
 check('a course that is not in the catalogue is dropped, not refused', r.status === 200 && (await rows())[0]?.course_id === null);
-fresh();
+await fresh();
 r = await ask({ ...GOOD, courseId: '__proto__' });
 check('...including names that are not courses at all', r.status === 200 && (await rows())[0]?.course_id === null);
-fresh();
+await fresh();
 r = await ask({ ...GOOD, phone: '905 555 0100 ext. 12' });
 check('a phone number with an extension is fine', r.status === 200, JSON.stringify(r));
 
 /* ---------------------------------------------------------------- robots */
-fresh();
+await fresh();
 r = await ask({ ...GOOD, website: 'http://spam.example' });
 check('a robot that fills the hidden field is thanked...', r.status === 200 && r.body.ok === true);
 check('...and nothing is kept or sent', (await rows()).length === 0 && told.length === 0);
-fresh();
+await fresh();
 r = await ask({ ...GOOD, elapsed: 800 });
 check('a form sent within seconds of opening is thanked and dropped', r.status === 200 && (await rows()).length === 0 && told.length === 0);
-fresh();
+await fresh();
 const { elapsed, ...noTime } = GOOD;
 r = await ask(noTime);
 check('...as is one that never says how long it was open', r.status === 200 && (await rows()).length === 0);
@@ -111,24 +112,24 @@ for (const [what, body, word] of [
   ['no question', { ...GOOD, message: ' \n ' }, /question/],
   ['a question over 2,000 characters', { ...GOOD, message: 'x'.repeat(2001) }, /2,000/],
 ]) {
-  fresh();
+  await fresh();
   r = await ask(body);
   check(`refused, saying why: ${what}`, r.status === 400 && word.test(r.body.error || '') && (await rows()).length === 0 && told.length === 0, JSON.stringify(r));
 }
-fresh();
+await fresh();
 r = await ask(null, { raw: 'not json' });
 check('not JSON is refused', r.status === 400);
-fresh();
+await fresh();
 r = await ask(null, { raw: JSON.stringify({ ...GOOD, message: 'x'.repeat(20000) }) });
 check('a body far past the form\'s limits is refused before it is read as JSON', r.status === 413);
 
 /* Control characters go; the line breaks stay. */
-fresh();
+await fresh();
 await ask({ ...GOOD, message: 'one\r\ntwo\u0007three\u0000' });
 check('control characters are removed, line breaks kept', (await rows())[0]?.message === 'one\ntwo three', JSON.stringify((await rows())[0]?.message));
 
 /* ------------------------------------------------------------ the limit */
-fresh();
+await fresh();
 for (let i = 0; i < 5; i++) await ask(GOOD);
 r = await ask(GOOD);
 check('a sixth question in an hour from one address is refused', r.status === 429 && /hour/.test(r.body.error), JSON.stringify(r));
@@ -137,7 +138,7 @@ check('...but not from another address', r.status === 200);
 check('...and five plus one are kept', (await rows()).length === 6);
 
 /* ------------------------------------------------------------ the purge */
-fresh();
+await fresh();
 const ins = (id, daysAgo, ip) => env.ENROLMENTS.prepare(
   `INSERT INTO enquiries (id, created_at, name, email, message, ip, stage_since) VALUES (?, ?, 'Old', 'old@inbox.example.ca', 'm', ?, ?)`,
 ).bind(id, new Date(Date.now() - daysAgo * 86400e3).toISOString(), ip, new Date().toISOString()).run();
@@ -150,22 +151,22 @@ check('a newer one is kept, without its network address', all.find((x) => x.id =
 check("today's keeps its address for the hourly limit", all.find((x) => x.name === 'Alex Doe')?.ip === '198.51.100.7');
 
 /* -------------------------------------------------- when things break */
-fresh();
+await fresh();
 env.ENROLMENTS = { prepare() { throw new Error('db down'); } };
 r = await ask(GOOD);
 check('if it cannot be kept, the visitor is told to call or email', r.status === 503 && /call or email/i.test(r.body.error));
 check('...and nothing is sent', told.length === 0);
 
-fresh({ notify: null });
+await fresh({ notify: null });
 r = await ask(GOOD);
 check('without the apps bound, the question is still kept and thanked', r.status === 200 && (await rows()).length === 1);
 
-fresh({ notify: { async enquiry() { throw new Error('apps down'); } } });
+await fresh({ notify: { async enquiry() { throw new Error('apps down'); } } });
 r = await ask(GOOD);
 await Promise.allSettled(waits);
 check('if the apps cannot be reached, the visitor is still thanked', r.status === 200 && (await rows()).length === 1);
 
-fresh();
+await fresh();
 env.ENROLMENTS = null;
 r = await ask(GOOD);
 check('with no database bound, it says to call or email', r.status === 503);
