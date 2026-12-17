@@ -1551,7 +1551,10 @@ def page_hero(kicker, title, lede, actions):
                  + HERO_VIDEO_JS)
     elif poster:
         media = f'<div class="phero-media"><img src="{poster}" alt="" decoding="async"></div>'
-    return (f'<section class="phero{"" if media else " phero-plain"}">{media}<div class="wrap">'
+    # Julia, 17 Dec 2026: the video carries words across the whole frame, so it
+    # is shown whole (16:9, never cropped), beside the card on a wide screen and
+    # above it on a phone, so the card is on the first screen too.
+    return (f'<section class="phero{"" if media else " phero-plain"}"><div class="wrap phero-grid">{media}'
             f'<div class="phero-card"><p class="eyebrow">{kicker}</p><h1>{title}</h1>'
             f'<p class="lede">{lede}</p><div class="phero-act">{actions}</div></div></div></section>')
 
