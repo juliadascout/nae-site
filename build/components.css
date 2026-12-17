@@ -177,6 +177,7 @@ hr.r{border:0;border-top:1px solid var(--rule-2);margin:1.15rem 0}
 .bul li{font-size:.83rem;color:var(--ink-2);padding-left:1.15rem;position:relative;line-height:1.45}
 .bul li::before{content:"";position:absolute;left:0;top:.55em;width:5px;height:5px;
   border-radius:50%;background:var(--vir)}
+.dash-strong{color:var(--ink);font-weight:700}
 .fine{font-size:.76rem;color:var(--muted);line-height:1.5;margin:.9rem 0 0}
 
 /* ---------- home / index ---------- */

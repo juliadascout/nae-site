@@ -101,8 +101,11 @@
   /* Paying is the first action in this card, with booking a call outlined
      beneath it; the payment form itself opens behind a toggle. Nothing from Stripe loads on this page at
      all: paying sends the buyer to Stripe's own checkout page and back. */
+  /* Kalleigh's wording, 17 Dec 2026. The phone bar keeps its short label. */
+  var BUY_LABEL = "Register Today - Purchase Course";
+
   function arm(cfg) {
-    var toggle = el("button", "btn btn-p btn-blk co-toggle", "Buy now \u2014 pay online");
+    var toggle = el("button", "btn btn-p btn-blk co-toggle", BUY_LABEL);
     toggle.type = "button";
     toggle.setAttribute("aria-expanded", "false");
 
@@ -113,7 +116,7 @@
     mount.appendChild(panel);
 
     /* On phones the bar pinned to the foot of the screen is what people see,
-       so Buy now goes there too, beside Book a call. It opens the same panel. */
+       so a short Buy now goes there too, beside Book a call. It opens the same panel. */
     var bar = document.querySelector(".mbar");
     if (bar && !bar.querySelector(".mbar-buy")) {
       var quick = el("button", "btn btn-p mbar-buy", "Buy now");
@@ -130,7 +133,7 @@
       var open = panel.hidden;
       panel.hidden = !open;
       toggle.setAttribute("aria-expanded", String(open));
-      toggle.textContent = open ? "Close" : "Buy now \u2014 pay online";
+      toggle.textContent = open ? "Close" : BUY_LABEL;
       if (open && !built) { built = true; build(cfg); }
     });
   }

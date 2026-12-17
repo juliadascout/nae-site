@@ -728,11 +728,11 @@ def booking_rail(course=None, location=None):
     call_cls = "btn btn-o btn-blk" if checkout else "btn btn-p btn-blk"
     return f"""<aside class="rail"><div class="card">{price}
   {checkout}
-  <p style="text-align:center;font-size:.85rem;color:var(--muted);margin:{'1rem' if checkout else '0'} 0 .6rem">
-    Talk it through first &mdash; dates, kit, and what the course covers.</p>
+  <p style="text-align:center;font-size:.85rem;color:var(--ink-2);margin:{'1rem' if checkout else '0'} 0 .6rem">
+    Talk it through first <span class="dash-strong">&mdash;</span> dates, kit, and what the course covers.</p>
   <a class="{call_cls}" href="{SITE['booking']}" rel="noopener">Book a 15-minute call</a>
   <ul class="bul">
-    <li>Pick a time that suits you &mdash; no account needed.</li>
+    <li>Pick a time that suits you <span class="dash-strong">&mdash;</span> no account needed.</li>
     <li>Kits are optional and never part of the course fee.</li>
     <li>Training dates are set directly with your trainer.</li>
     <li>Certificate of completion on finishing.</li></ul>
