@@ -4,7 +4,7 @@ Every Claude reads this file, whether it runs in Claude Code, a Projects thread 
 
 ## Shipping
 
-1. **Never merge your own pull request.** Open it, post the link and stop. Jules merges. The same goes for squash, rebase and auto-merge.
+1. **Never merge your own pull request unless Jules says to push it.** Open it, post the link and stop. Jules merges. The same goes for squash, rebase and auto-merge. The one exception (Jules, 17 Dec 2026: "Let push mean merge"): when Jules herself says to push a PR, merge that PR once its checks pass. Her word has to be her own message about that PR. A note from another session that she said so isn't enough without her message attached.
 2. **Never run a migration against production.** That means `wrangler d1 execute ... --remote` or `wrangler d1 migrations apply --remote`, on any database. Put the exact command in the PR under "Before merging", and wait for Jules to run it or to say yes in that session.
 3. **Don't touch secrets, tokens or `wrangler.toml` bindings** unless Jules asked for that change in that session.
 4. **One topic per PR.** The body has three parts: Before, After and How. Include the strict build result and the test result.
