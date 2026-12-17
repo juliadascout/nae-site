@@ -47,7 +47,7 @@ Fields:
 # subjects were worked out from course names; it is its own search market
 # ("makeup artist course" is one of the larger ones in Canada), so it is its own
 # section now.
-SUBJECTS = [("lash", "Lash"), ("brow", "Brow"), ("hair", "Hair extensions"),
+SUBJECTS = [("lash", "Lash"), ("brow", "Eyebrow"), ("hair", "Hair extensions"),
             ("skin", "Skin"), ("nails", "Nails"), ("remove", "Hair removal"),
             ("makeup", "Makeup"), ("body", "Body & other")]
 

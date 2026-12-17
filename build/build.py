@@ -353,8 +353,10 @@ NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/", "/careers/a
 # Redesign (Julia, 15 Dec 2026): Locations and Areas Served are one "Where we
 # teach" page (studios plus the pop-up regions); /areas-served/ stays, linked
 # from it. Workshops are the prescheduled dates on /classes/.
-NAV = [("Courses","/courses/"),("Workshops","/classes/"),("Where We Teach","/locations/"),
-       ("Our Team","/our-team/"),("Contact","/contact/"),]
+# Kalleigh, 17 Dec 2026 (via Jules): "Where We Teach" is "Locations", and the menu
+# has "How to register", which points at the steps on /classes/ (no page of its own).
+NAV = [("Courses","/courses/"),("Workshops","/classes/"),("Locations","/locations/"),
+       ("How to register","/classes/#how"),("Our Team","/our-team/"),("Contact","/contact/"),]
 
 def ld(*objs):
     """Structured data, emitted in the body because a page is a 4-tuple and
@@ -1333,6 +1335,8 @@ def hero_media():
 # is moving to pop-ups at the instructors' own salons. Their pages stay, and
 # the Niagara Falls pop-ups are still booked under loc-nf.
 UNLISTED_STUDIOS = {"loc-nf", "loc-kw"}
+# Kalleigh, 17 Dec 2026 (Jules: "do what she says"): the site says "2 schools, 2 pop-ups".
+POPUP_COUNT = 2
 
 def team_people():
     """The real team from content/media.json, in the order listed. Empty until
@@ -1379,7 +1383,7 @@ def page_home():
   <p class="eyebrow">Learn by doing &middot; Ontario</p>
   <h1>Hands-on beauty courses,<br>with a trainer beside you.</h1>
   <p class="lede">{len(COURSES)} hands-on beauty courses in {E(subject_sentence())}.
-    {len(home_open)} studios open across Niagara and York Region. Every course finishes with a certificate
+    {len(home_open)} schools, {POPUP_COUNT} pop-ups. Every course finishes with a certificate
     of completion, and kits are always optional.</p>
   <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.6rem">
     <a class="btn btn-p" href="/courses/">Browse courses</a>
@@ -1387,7 +1391,7 @@ def page_home():
   <p class="hero-call">Questions? Call <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a></p>
   <div class="stats">
     <div><b class="tnum">{len(COURSES)}</b><span>Courses</span></div>
-    <div><b class="tnum">{len(home_open)}</b><span>Studios open</span></div>
+    <div><b class="tnum">{len(home_open)}</b><span>Schools open</span></div>
     <div><b class="tnum">{len(AREAS)}</b><span>Areas served</span></div>
     <div><b class="tnum">{hours_span()}</b><span>Hours per course</span></div></div>
   </div>{media}
@@ -1475,7 +1479,7 @@ def hours_span():
 SUBJECT_PAGE = {"lash": "lash-courses", "brow": "brow-courses", "hair": "hair-extension-courses",
                 "skin": "face-and-skin-courses", "nails": "nail-technician-training",
                 "remove": "hair-removal-courses", "makeup": "makeup-courses", "body": "other-beauty-courses"}
-SUBJECT_TITLE = {"lash": "Lash courses", "brow": "Brow courses", "hair": "Hair extension courses",
+SUBJECT_TITLE = {"lash": "Lash courses", "brow": "Eyebrow courses", "hair": "Hair extension courses",
                  "skin": "Face and skin courses", "nails": "Nail technician training",
                  "remove": "Hair removal courses", "makeup": "Makeup courses", "body": "More beauty courses"}
 
@@ -1659,8 +1663,8 @@ def page_locations():
         regs.append(f'<a class="rcard" href="{region_path(r)}"><span class="rcard-k">{E(r["region"])}</span>'
                     f'<b>{E(r["title"])}</b><span class="rcard-n">{E(note)}</span></a>')
     names = " and ".join(E(l["name"]) for l in shown if l["status"] == "open")
-    body = (page_hero("Where we teach", "Two studios, and pop-ups coming closer to you",
-                      f"Train at our studios in {names}. Further away? Enrol now, start with the theory, "
+    body = (page_hero("Locations", f"{len([l for l in shown if l['status'] == 'open'])} schools, {POPUP_COUNT} pop-ups",
+                      f"Train at our schools in {names}. Further away? Enrol now, start with the theory, "
                       f"and do the hands-on at a pop-up once local dates are set.",
                       '<a class="btn btn-p" href="#studios">See the studios</a>'
                       '<a class="btn btn-o" href="#popups">Find a pop-up</a>')
@@ -1679,7 +1683,7 @@ def page_locations():
                key=lambda l: (jpeg_size(os.path.join(ROOT, "assets", *_studio(l)["og"].split("/"))) or (0, 0))[0])
     if best:
         page_image("/locations/", _studio(best)["og"], studio_alt(best))
-    return ("/locations/", f"Where We Teach: Studios & Pop-ups | {SITE['short']}",
+    return ("/locations/", f"Locations: Schools & Pop-ups | {SITE['short']}",
             f"Beauty training at our {names.replace('&amp;', '&')} studios, plus pop-ups coming across "
             f"Ontario. Enrol now and start with the theory.", body)
 
