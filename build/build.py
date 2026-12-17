@@ -355,8 +355,10 @@ NOINDEX = {"/account/", "/account/test-purchase/", "/account/book/", "/careers/a
 # from it. Workshops are the prescheduled dates on /classes/.
 # Kalleigh, 17 Dec 2026 (via Jules): "Where We Teach" is "Locations", and the menu
 # has "How to register", which points at the steps on /classes/ (no page of its own).
+# It lands on a heading of its own above the steps, kept clear of the sticky
+# header (Jules, 17 Dec 2026: the link landed half-way down the steps).
 NAV = [("Courses","/courses/"),("Workshops","/classes/"),("Locations","/locations/"),
-       ("How to register","/classes/#how"),("Our Team","/our-team/"),("Contact","/contact/"),]
+       ("How to register","/classes/#register"),("Our Team","/our-team/"),("Contact","/contact/"),]
 
 def ld(*objs):
     """Structured data, emitted in the body because a page is a 4-tuple and
@@ -2544,7 +2546,8 @@ def page_classes():
       <p class="eyebrow">Prescheduled workshops</p>
       <h1>Upcoming Classes</h1>
       <p class="lede">Hands-on prescheduled workshops in small groups. Pick your workshop, pay online, and your spot is booked.</p>
-      <ol class="steps" id="how" aria-label="How it works" style="margin:1.6rem 0 .4rem;padding:0">
+      <h2 class="h3" id="register" style="margin:1.6rem 0 0;scroll-margin-top:calc(var(--hdr-h,64px) + 16px)">How to register</h2>
+      <ol class="steps" id="how" aria-label="How it works" style="margin:1rem 0 .4rem;padding:0">
         <li><h2 class="h4">Pick a date</h2><p>Choose a workshop and studio below.</p></li>
         <li><h2 class="h4">Pay securely online</h2><p>Your spot is booked and confirmed by email.</p></li>
         <li><h2 class="h4">Train hands-on</h2><p>In a small group, with your trainer beside you.</p></li>
