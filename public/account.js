@@ -206,6 +206,62 @@
       try { history.replaceState(null, "", location.pathname + location.search + (name === "home" ? "" : "#" + name)); } catch (e) {}
     }
     if (name === "courses") loadCourses();
+    if (name === "site-change") loadSitePages();
+  }
+
+  /* Site change requests (Kalleigh, 18 Dec 2026). The picker lists every page
+     the site publishes (site-pages.json, written by the build); a photo is
+     shrunk in the browser to at most 1600 px before it is sent. */
+  var sitePages = null;
+  function loadSitePages() {
+    if (sitePages) return;
+    sitePages = [];
+    fetch(BASE + "/site-pages.json", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : []; })
+      .catch(function () { return []; })
+      .then(function (list) {
+        sitePages = list || [];
+        var dl = document.getElementById("sc-pages");
+        if (!dl) return;
+        dl.textContent = "";
+        sitePages.forEach(function (p) { dl.appendChild(el("option", { value: p.title + " (" + p.path + ")" })); });
+      });
+  }
+  function pickPage(v) {
+    v = (v || "").trim();
+    var m = v.match(/\((\/[^()\s]*)\)\s*$/);
+    if (m) return { path: m[1], title: v.replace(/\s*\([^()]*\)\s*$/, "") };
+    for (var i = 0; i < (sitePages || []).length; i++) {
+      if (sitePages[i].title.toLowerCase() === v.toLowerCase()) return sitePages[i];
+    }
+    try { var u = new URL(v, location.origin); if (/^https?:$/.test(u.protocol)) return { path: u.pathname, title: "" }; } catch (e) {}
+    return null;
+  }
+  function shrinkPhoto(file) {
+    return new Promise(function (done, failed) {
+      if (!file) return done(null);
+      if (file.size > 25 * 1024 * 1024) return failed(new Error("That photo is over 25 MB. Please pick a smaller one."));
+      var reader = new FileReader();
+      reader.onerror = function () { failed(new Error("That photo could not be read.")); };
+      reader.onload = function () {
+        var url = reader.result;
+        var img = new Image();
+        img.onload = function () {
+          var k = Math.min(1, 1600 / Math.max(img.width, img.height));
+          var c = document.createElement("canvas");
+          c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          var jpg = c.toDataURL("image/jpeg", 0.85);
+          done({ filename: (file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg", type: "image/jpeg", data: jpg.split(",")[1] });
+        };
+        /* A browser that cannot draw this kind of picture (HEIC on most) sends it as it is, if it is small enough. */
+        img.onerror = function () {
+          if (file.size > 5 * 1024 * 1024) return failed(new Error("That photo is over 5 MB. Please send a smaller one."));
+          done({ filename: file.name || "photo", type: file.type || "image/heic", data: String(url).split(",")[1] });
+        };
+        img.src = url;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function tiles() {
@@ -392,6 +448,8 @@
        until there is something in it (loadCourses). */
     tabLink("courses").hidden = !!ROLE[user.role];
     tabLink("profile").hidden = !!ROLE[user.role];
+    /* Asking for a website change: staff and administrators (sitechange.js). */
+    tabLink("site-change").hidden = !(user.role === "admin" || user.role === "staff");
     me.applicant = null;
     if (!ROLE[user.role]) loadApplicant(user);
     security();
@@ -487,6 +545,31 @@
     e.preventDefault();
     var kind = form.getAttribute("data-form");
     var panel = form.closest("[data-panel]");
+
+    if (kind === "site-change") {
+      var page = pickPage(val("sc-page")), change = val("sc-change").trim();
+      if (!page) return say("site-change", "Please choose the page from the list, or paste its link.");
+      if (change.length < 3) return say("site-change", "Please say what should change.");
+      var photoInput = document.getElementById("sc-photo");
+      busy(form, true);
+      say("site-change", "");
+      shrinkPhoto(photoInput.files && photoInput.files[0]).then(function (photo) {
+        return fetch(BASE + "/api/site-change", {
+          method: "POST", credentials: "same-origin", cache: "no-store",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ page: page.path, title: page.title, change: change, photo: photo || undefined }),
+        }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, body: b }; }); });
+      }).then(function (r) {
+        busy(form, false);
+        if (!r.ok) return say("site-change", r.body.error || "Your request didn't go through. Please try again.");
+        form.reset();
+        say("site-change", "Sent. Your request went to admin@beautycourse.ca, and the reply will come to your email.", "done");
+      }, function (err) {
+        busy(form, false);
+        say("site-change", err.message || "Your request didn't go through. Please try again.");
+      });
+      return;
+    }
 
     if (kind === "signin") {
       var email = val("si-email").trim(), pw = val("si-password");
