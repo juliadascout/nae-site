@@ -2453,16 +2453,19 @@ def holiday_lines():
             c = _BY_ID[d["courseId"]]
             text = (f"{deal_tag(d)}: {c['name']} for {money(d['price'])} "
                     f"(regular {money(c['price'])}), until {d['endsText']}.")
+            short = f"{c['name']}: {money(d['price'])} until {_short_date(d['endsText'])}."
             href, cta = f"/courses/{c['slug']}/", "Enrol now"
         else:
             text = f"{deal_tag(d)}: {money(d['off'])} off every course, until {d['endsText']}."
+            short = f"{money(d['off'])} off every course until {_short_date(d['endsText'])}."
             href, cta = "/courses/", "Browse courses"
-        out.append((text, cta, href, d["starts"], d["ends"]))
+        out.append((text, cta, href, d["starts"], d["ends"], short))
     for label, ds in labelled.items():
         saved = sorted({_BY_ID[d["courseId"]]["price"] - d["price"] for d in ds})
         span = money(saved[0]) if len(saved) == 1 else f"{money(saved[0])} to {money(saved[-1])}"
         text = f"{label}: save {span} on {len(ds)} courses, until {ds[0]['endsText']}."
-        out.insert(0, (text, "See the sale", promo_classes(), min(d["starts"] for d in ds), max(d["ends"] for d in ds)))
+        short = f"{label.replace('December ', '')}: save {span}, until {_short_date(ds[0]['endsText'])}."
+        out.insert(0, (text, "See the sale", promo_classes(), min(d["starts"] for d in ds), max(d["ends"] for d in ds), short))
     return out
 
 def holiday_block():
@@ -2520,14 +2523,27 @@ def promo_lines():
     # real, how does it work, then book. The founding year is Jules's (2019).
     # No students-trained count and no review rating until each has a source.
     # The "how it works" line uses the home page's wording (page_home).
+    # Each line has a short form for phones (Jules, 18 Dec 2026: "be logical on the
+    # amount of text in a banner on a mobile phone"): one glance, one line or two.
     return [
-        ("Training beauty pros in Ontario since 2019, with instructors who work in their subject every day.", "Meet the team", "/our-team/"),
-        (f"{len(listed)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
-        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", "/courses/"),
-        ("How it works: start with the theory, train hands-on with your trainer beside you, finish with a certificate of completion.", "See class dates", PROMO_CLASSES),
-        ("Kits are always optional, never part of the course fee.", "See the courses", "/courses/"),
-        (f"Not sure which course fits? Talk to us: {TEL}.", "Book a call", SITE["booking"]),
+        ("Training beauty pros in Ontario since 2019, with instructors who work in their subject every day.", "Meet the team", "/our-team/",
+         "Training beauty pros in Ontario since 2019."),
+        (f"{len(listed)} studios you can visit: {studios}.", "Find a studio", "/locations/",
+         f"Studios in {studios}."),
+        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", "/courses/",
+         f"{len(COURSES)} hands-on beauty courses."),
+        ("How it works: start with the theory, train hands-on with your trainer beside you, finish with a certificate of completion.", "See class dates", PROMO_CLASSES,
+         "Theory, hands-on training, certificate."),
+        ("Kits are always optional, never part of the course fee.", "See the courses", "/courses/",
+         "Kits are always optional."),
+        (f"Not sure which course fits? Talk to us: {TEL}.", "Book a call", SITE["booking"],
+         "Not sure which course fits?"),
     ]
+
+def _short_date(t):
+    """'December 31' -> 'Dec 31', for the phone banner."""
+    return re.sub(r"\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]+", r"\1", t)
+
 
 def promo_id(text):
     """A short, stable name for a banner line in analytics (GA4 promotion_id):
@@ -2540,13 +2556,14 @@ def promo_banner(path):
         return ""
     # 12 days of Christmas lines go first, each only inside its own window
     # (the script drops the rest before showing anything).
-    lines = [l + ("", "") for l in promo_lines()]
+    lines = [(t, c, h, "", "", sh) for t, c, h, sh in promo_lines()]
     lines = holiday_lines() + lines
     items = "".join(
         f'<p class="promo-i" data-pid="{E(promo_id(text))}"{"" if i == 0 else " hidden"}'
-        + (f' data-from="{E(a)}" data-to="{E(b)}"' if a else "") + f'>{text} '
+        + (f' data-from="{E(a)}" data-to="{E(b)}"' if a else "") + f'><span class="promo-l">{text}</span>'
+        f'<span class="promo-s">{short}</span> '
         f'<a href="{E(href)}"{" rel=\"noopener\"" if href.startswith("http") else ""}>{E(cta)}</a></p>'
-        for i, (text, cta, href, a, b) in enumerate(lines))
+        for i, (text, cta, href, a, b, short) in enumerate(lines))
     return (f'<div class="promo" role="region" aria-label="News from NAE"><div class="wrap">'
             f'<div class="promo-t" aria-live="off">{items}</div>'
             f'<button class="promo-p" type="button" aria-label="Pause messages" aria-pressed="false">&#10074;&#10074;</button>'
