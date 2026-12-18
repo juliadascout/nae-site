@@ -1379,6 +1379,8 @@ POPUP_COUNT = 2
 # Ontario and Ill get them organized over the next 3-4 weeks" (Jules, 18 Dec: "whatever
 # Kalleigh says, GOES"). Worded as on the way, since her own text puts them weeks out.
 POPUP_PLANNED = 20
+# The founding year (CLAUDE.md: "The founding year is 2019 (confirmed by Jules).")
+FOUNDED_YEAR = 2019
 
 def team_people():
     """The real team from content/media.json, in the order listed. Empty until
@@ -1400,68 +1402,130 @@ def team_people():
     return out
 
 def page_home():
-    # Kalleigh, 18 Dec 2026 (texts): the front page didn't say National Association of
-    # Estheticians, and naeinc.ca's first page felt more personable. So the hero
-    # names NAE in full and shows a founder line. Jules, 18 Dec: no claim about which
-    # courses she teaches (she teaches several), just her name, title and photo.
+    # Kalleigh, 18 Dec 2026, and Jules ("naeinc.ca homepage needs to be
+    # replicated... minus the footer - keep our footer"): the home page follows
+    # naeinc.ca's home page, section by section, in this site's colours so the
+    # light and dark themes both work. Its facts are this site's own: the
+    # course list and prices from the data, two studios plus pop-ups, and no
+    # student counts or star ratings (CLAUDE.md, "No unsourced claims").
     subs = {}
     for c in COURSES: subs.setdefault(c["subject"], []).append(c)
-    # Each tile lands on its own section of the course list. They all pointed at
-    # /courses/ before, so seven tiles that name seven subjects did one thing.
-    tiles = "".join(
-        f'<a class="tile" href="/courses/#{k}"><p class="mono">{len(subs[k])} course'
-        f'{"" if len(subs[k])==1 else "s"}</p>'
-        f'<h3>{E(label)}</h3><p>From {money(min(c["price"] for c in subs[k]))}</p>'
-        + (f'<p class="tile-b">{E(BLURB[k])}</p>' if BLURB.get(k) else "") + '</a>'
-        for k, label in SUBJECTS if subs.get(k))
-    # Julia, 7 Dec 2026: NAE is moving to pop-ups at the instructors' own salons,
-    # so the home page lists only St. Catharines and Richmond Hill. The other
-    # studios keep their own pages; only the home page leaves them out.
     home_locs = [l for l in LOCS if l["id"] not in UNLISTED_STUDIOS]
     home_open = [l for l in home_locs if l["status"] == "open"]
-    locs = "".join(
-        f'<a class="lcard" href="/locations/{slugify(l["name"])}/">{card_ph(l)}'
-        f'<div class="bd"><p class="lbadge">'
-        f'{"Now enrolling" if l["status"]=="open" else "Coming soon"}</p>'
-        f'<h3>{E(l["name"])}</h3><p>{E(l["region"])}</p></div></a>' for l in home_locs)
-    media = hero_media()
-    body = f"""<div class="wrap hero{' has-media' if media else ''}"><div class="hero-copy">
-  <p class="hero-org">National Association of Estheticians Inc.</p>
-  <p class="eyebrow">Learn by doing &middot; Ontario</p>
-  <h1>Hands-on beauty courses,<br>with a trainer beside you.</h1>
-  <p class="lede">{len(COURSES)} hands-on beauty courses in {E(subject_sentence())}.
-    {len(home_open)} schools and {POPUP_COUNT} pop-ups today, with {POPUP_PLANNED} pop-ups across Ontario on the way. Every course finishes with a certificate
-    of completion, and kits are always optional.</p>
-  <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.6rem">
-    <a class="btn btn-p" href="/courses/">Browse courses</a>
-    <a class="btn btn-g" href="{SITE['booking']}" rel="noopener">Book a call</a></div>
-  <p class="hero-call">Questions? Call <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a></p>
-  <a class="hero-founder" href="/our-team/"><img src="/media/people/kalleigh-sharp-thumb.jpg" alt="" width="48" height="48" decoding="async">
-    <span>Meet our founder and CEO, <b>Kalleigh Sharp</b>.</span></a>
-  <div class="stats">
-    <div><b class="tnum">{len(COURSES)}</b><span>Courses</span></div>
-    <div><b class="tnum">{len(home_open)}</b><span>Schools open</span></div>
-    <div><b class="tnum">{len(AREAS)}</b><span>Areas served</span></div>
-    <div><b class="tnum">{hours_span()}</b><span>Hours per course</span></div></div>
-  </div>{media}
-</div>
-<div class="wrap"><div class="cta"><div><strong>Upcoming prescheduled workshops</strong>
-  <span>Set dates at our studios, at workshop prices. Reserve a spot online.</span></div>
-  <div class="ctab"><a class="btn btn-p" href="{promo_classes()}">See the dates</a></div></div></div>
-<div class="wrap pad"><p class="eyebrow">Pick a subject</p>
-  <h2 style="margin-bottom:1.4rem">What do you want to learn?</h2><div class="grid3">{tiles}</div>
-  <p class="lede" style="margin-top:1.6rem;max-width:62ch">Every beauty course starts with the theory,
-    which you can study online or from the book. Then you train hands-on with your trainer beside you,
-    in a small group or one-on-one, depending on the course. You finish with a certificate of completion,
-    and the starter kit is your choice, never part of the course fee.</p></div>
-{video_card(_video(home=True), '<div class="wrap pad"><div class="card c-video">{}</div></div>')}
-<div class="wrap pad"><p class="eyebrow">Where we teach</p>
-  <h2 style="margin-bottom:1.4rem">Our studios</h2><div class="lcards">{locs}</div></div>
-{home_faq(home_open)}
-<div class="wrap pad"><div class="cta"><div><strong>Not sure which course fits?</strong>
-  <span>Book a call with our team, or send us a question and we will get back to you.</span></div>
-  <div class="ctab"><a class="btn btn-p" href="{SITE['booking']}" rel="noopener">Book a call</a>
-  <a class="btn btn-g" href="/contact/#ask">Ask a question</a></div></div></div>"""
+    tel = re.sub(r"\D", "", SITE["phone"])
+    call = f'<a class="btn btn-g hm-pill" href="tel:+1{tel}">Call {E(SITE["phone"])}</a>'
+    book = f'<a class="btn btn-p hm-pill" href="{SITE["booking"]}" rel="noopener">Book a Call</a>'
+    cats = "".join(
+        f'<details class="hm-cat"><summary><span class="hm-cat-n">{E(" ".join(w[:1].upper() + w[1:] for w in label.split()))}</span>'
+        f'<span class="hm-cat-c">{len(subs[k])} course{"" if len(subs[k]) == 1 else "s"}</span>'
+        f'<span class="hm-cat-i" aria-hidden="true"></span></summary><ul>'
+        + "".join(f'<li><span>{E(c["name"])}</span><span class="hm-cat-p">{money(c["price"])} + HST</span>'
+                  f'<a class="hm-cat-a" href="/courses/{c["slug"]}/">View Course</a></li>'
+                  for c in sorted(subs[k], key=lambda c: c["price"]))
+        + '</ul></details>'
+        for k, label in SUBJECTS if subs.get(k))
+    icons = {
+        1: '<path d="M4 5h16v12H4z M8 21h8 M12 17v4"/>',
+        2: '<path d="M5 4h14v16H5z M9 9h6 M9 13h6"/>',
+        3: '<path d="M4 6l8-3 8 3-8 3z M7 8v5c0 2 10 2 10 0V8"/>',
+        4: '<path d="M12 3l2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 16.6 6.8 19.3l1-5.9L3.5 9.2l5.9-.8z"/>',
+    }
+    steps = [
+        ("Choose a Course", [f'<a href="tel:+1{tel}">Call {E(SITE["phone"])}</a>', 'Or <a href="/courses/">browse courses online</a>']),
+        ("Register &amp; Book", ["Register and pay online", "Or call us to register"]),
+        ("Study the Theory", ["Online or from the book", "Learn the safety basics first"]),
+        ("Training Day", ["Hands-on, with your trainer beside you", "Get your certificate of completion"]),
+    ]
+    step_html = "".join(
+        f'<li class="hm-step"><div class="hm-step-top"><span class="hm-step-ic">'
+        f'<svg viewBox="0 0 24 24" aria-hidden="true">{icons[i]}</svg></span>'
+        f'<span class="hm-step-no">{i:02d}</span></div><p class="hm-step-k">Step {i}</p>'
+        f'<h3>{t}</h3><ul>{"".join(f"<li>{x}</li>" for x in pts)}</ul></li>'
+        for i, (t, pts) in enumerate(steps, 1))
+    st = next((l for l in home_open if l["id"] == "loc-stc"), home_open[0] if home_open else None)
+    about_pic = card_ph(st) if st else ""
+    kal = next((x for x in PEOPLE if x.get("slug") == "kalleigh-sharp"), None)
+    kal_photo = (MEDIA.get("people", {}).get("kalleigh-sharp", {}) or {}).get("photo")
+    kal_img = (f'<img src="/{kal_photo}" alt="Kalleigh Sharp, founder and CEO of {SITE["legal"]}" loading="lazy" decoding="async">'
+               if kal_photo else "")
+    studios = " &middot; ".join(E(l["name"]) for l in home_open)
+    school_btns = "".join(f'<a class="btn btn-g hm-pill" href="/locations/{slugify(l["name"])}/">{E(l["name"])}</a>' for l in home_open)
+    body = f"""<section class="hm-mast"><div class="wrap">
+  <p class="hm-mast-n">{E(SITE["legal"])}</p>
+  <p class="hm-mast-t"><span>Beauty Courses</span><span class="hm-mast-sep" aria-hidden="true"> | </span><span>Become an Esthetician</span></p></div></section>
+<section class="hm-video">{hero_media()}</section>
+<section class="wrap hm-sec">
+  <h1 class="hm-h">Join Our Beauty School</h1>
+  <h2 class="hm-h2">{datetime.date.today().year} Beauty Courses, Training &amp; Kits</h2>
+  <p class="hm-sub">Course enrolment, hands-on practical training and optional starter kits</p>
+  <p class="hm-hint">Tap a category (+) to see its courses</p>
+  <div class="hm-cats">{cats}</div>
+</section>
+<section class="wrap hm-sec hm-narrow">
+  <h2 class="hm-h"><a href="{SITE['booking']}" rel="noopener">Book a Call</a></h2>
+  <p class="hm-strong">Beauty School in {and_list(l["name"] for l in home_open)}, with pop-ups across Ontario</p>
+  <p>Start your career in beauty or expand your skills with NAE Inc. Our beauty school offers
+    {len(COURSES)} beauty courses, with online theory and hands-on training.</p>
+  <p class="hm-tag">How It Works</p>
+  <h2 class="hm-h">Start Training in 4 Easy Steps</h2>
+  <p class="hm-sub">From choosing your course to receiving your certificate, here&rsquo;s how it works.</p>
+</section>
+<section class="wrap hm-sec hm-tight"><ol class="hm-steps">{step_html}</ol>
+  <p class="hm-btns">{book}{call}</p>
+  <div class="hm-narrow">
+  <p>Learn through online theory, practical workshops, private instruction or small-group classes. Training
+    formats vary by course, and every course ends with a certificate of completion.</p>
+  <p>With studios in {and_list(l["name"] for l in home_open)}, and {POPUP_COUNT} pop-ups today with {POPUP_PLANNED} across
+    Ontario on the way, we welcome students from across Niagara and the Greater Toronto Area.</p>
+  <p><strong>Find the right beauty course for you.</strong> Call us at <strong>{E(SITE["phone"])}</strong>
+    to talk about course options, training dates or a school tour.</p></div>
+</section>
+<section class="wrap hm-sec">
+  <h2 class="hm-h">About Us</h2>
+  <p class="hm-motto">Empowering Confidence. Inspiring Entrepreneurship. Building Careers.</p>
+  <div class="hm-about">{about_pic}<div>
+    <h3>{E(SITE["legal"])}</h3>
+    <p><strong>{E(SITE["legal"])}</strong> is a Canadian beauty education and training organization dedicated
+      to empowering people through hands-on training, entrepreneurship and career development. Our courses are
+      for people launching a new career, adding to the skills they have, or building a business in the beauty
+      industry. We offer flexible online theory and practical, instructor-led workshops, so students build
+      confidence and skills they can use.</p>
+    <p>We believe beauty education is about more than learning a skill. It&rsquo;s about creating opportunities,
+      building <strong>financial independence</strong>, and helping people reach their personal and professional goals.</p>
+  </div></div>
+  <div class="hm-stats">
+    <div><b>{FOUNDED_YEAR}</b><span>Founded</span></div>
+    <div><b>{len(home_open)}</b><span>Ontario schools</span></div>
+    <div><b>{POPUP_COUNT}</b><span>Pop-ups today</span></div>
+    <div><b>{len(COURSES)}</b><span>Beauty courses</span></div></div>
+</section>
+<section class="wrap hm-sec">
+  <h2 class="hm-h">Meet Our Founder</h2>
+  <div class="hm-founder">{kal_img}<div>
+    <h3>Kalleigh Sharp</h3><p class="hm-role">Founder &amp; CEO</p>
+    <p><a href="/our-team/kalleigh-sharp/">Kalleigh Sharp</a> is the Founder and CEO of {E(SITE["legal"])}, an
+      entrepreneur, educator and advocate for accessible career education. She graduated from the University of
+      Guelph, and in 2018 trained in hair extensions, lash extensions and microblading at Pro Beauty Academy,
+      building a client list of her own.</p>
+    <p>In June 2019 she partnered with a fellow esthetician and salon owner to build NAE Inc. around one idea:
+      practical courses taught by people who do the work, at a price a student can manage without taking on debt.</p>
+  </div></div>
+</section>
+<section class="wrap hm-sec"><div class="hm-band">
+  <h2>Start Your Beauty Career With NAE Inc.</h2>
+  <p>Whether you&rsquo;re entering the beauty industry for the first time or upgrading your professional skills,
+    {E(SITE["legal"])} offers training designed to help you succeed.</p>
+  <p class="hm-btns"><a class="btn hm-pill hm-band-b" href="{SITE['booking']}" rel="noopener">Book a Free Call</a>
+    <a class="btn hm-pill hm-band-g" href="tel:+1{tel}">Call {E(SITE["phone"])}</a></p>
+  <p class="hm-band-l"><strong>Schools:</strong> {studios} &middot; pop-ups across Ontario</p>
+</div></section>
+<section class="wrap hm-sec hm-narrow">
+  <h2 class="hm-h">Find a Beauty School Near You</h2>
+  <p>NAE Inc. trains students at our {and_list(l["name"] for l in home_open)} schools and at pop-ups across
+    Ontario. Find the one closest to you.</p>
+  <p class="hm-btns">{school_btns}<a class="btn btn-g hm-pill" href="/locations/">Pop-ups</a></p>
+  <p><a href="/areas-served/">View all areas we serve</a></p>
+</section>"""
     body += ld(ld_org(full=True),
                {"@type": "WebSite", "name": SITE["legal"], "url": SITE["url"] + "/"})
     desc = (f"{subject_sentence().capitalize()} courses across {len(OPEN)} Ontario studios. "
@@ -2389,16 +2453,19 @@ def holiday_lines():
             c = _BY_ID[d["courseId"]]
             text = (f"{deal_tag(d)}: {c['name']} for {money(d['price'])} "
                     f"(regular {money(c['price'])}), until {d['endsText']}.")
+            short = f"{c['name']}: {money(d['price'])} until {_short_date(d['endsText'])}."
             href, cta = f"/courses/{c['slug']}/", "Enrol now"
         else:
             text = f"{deal_tag(d)}: {money(d['off'])} off every course, until {d['endsText']}."
+            short = f"{money(d['off'])} off every course until {_short_date(d['endsText'])}."
             href, cta = "/courses/", "Browse courses"
-        out.append((text, cta, href, d["starts"], d["ends"]))
+        out.append((text, cta, href, d["starts"], d["ends"], short))
     for label, ds in labelled.items():
         saved = sorted({_BY_ID[d["courseId"]]["price"] - d["price"] for d in ds})
         span = money(saved[0]) if len(saved) == 1 else f"{money(saved[0])} to {money(saved[-1])}"
         text = f"{label}: save {span} on {len(ds)} courses, until {ds[0]['endsText']}."
-        out.insert(0, (text, "See the sale", promo_classes(), min(d["starts"] for d in ds), max(d["ends"] for d in ds)))
+        short = f"{label.replace('December ', '')}: save {span}, until {_short_date(ds[0]['endsText'])}."
+        out.insert(0, (text, "See the sale", promo_classes(), min(d["starts"] for d in ds), max(d["ends"] for d in ds), short))
     return out
 
 def holiday_block():
@@ -2456,14 +2523,27 @@ def promo_lines():
     # real, how does it work, then book. The founding year is Jules's (2019).
     # No students-trained count and no review rating until each has a source.
     # The "how it works" line uses the home page's wording (page_home).
+    # Each line has a short form for phones (Jules, 18 Dec 2026: "be logical on the
+    # amount of text in a banner on a mobile phone"): one glance, one line or two.
     return [
-        ("Training beauty pros in Ontario since 2019, with instructors who work in their subject every day.", "Meet the team", "/our-team/"),
-        (f"{len(listed)} studios you can visit: {studios}.", "Find a studio", "/locations/"),
-        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", "/courses/"),
-        ("How it works: start with the theory, train hands-on with your trainer beside you, finish with a certificate of completion.", "See class dates", PROMO_CLASSES),
-        ("Kits are always optional, never part of the course fee.", "See the courses", "/courses/"),
-        (f"Not sure which course fits? Talk to us: {TEL}.", "Book a call", SITE["booking"]),
+        ("Training beauty pros in Ontario since 2019, with instructors who work in their subject every day.", "Meet the team", "/our-team/",
+         "Training beauty pros in Ontario since 2019."),
+        (f"{len(listed)} studios you can visit: {studios}.", "Find a studio", "/locations/",
+         f"Studios in {studios}."),
+        (f"{len(COURSES)} hands-on courses, from {hours_span().replace('&ndash;', ' to ')} hours, with a trainer beside you.", "Browse courses", "/courses/",
+         f"{len(COURSES)} hands-on beauty courses."),
+        ("How it works: start with the theory, train hands-on with your trainer beside you, finish with a certificate of completion.", "See class dates", PROMO_CLASSES,
+         "Theory, hands-on training, certificate."),
+        ("Kits are always optional, never part of the course fee.", "See the courses", "/courses/",
+         "Kits are always optional."),
+        (f"Not sure which course fits? Talk to us: {TEL}.", "Book a call", SITE["booking"],
+         "Not sure which course fits?"),
     ]
+
+def _short_date(t):
+    """'December 31' -> 'Dec 31', for the phone banner."""
+    return re.sub(r"\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]+", r"\1", t)
+
 
 def promo_id(text):
     """A short, stable name for a banner line in analytics (GA4 promotion_id):
@@ -2476,13 +2556,14 @@ def promo_banner(path):
         return ""
     # 12 days of Christmas lines go first, each only inside its own window
     # (the script drops the rest before showing anything).
-    lines = [l + ("", "") for l in promo_lines()]
+    lines = [(t, c, h, "", "", sh) for t, c, h, sh in promo_lines()]
     lines = holiday_lines() + lines
     items = "".join(
         f'<p class="promo-i" data-pid="{E(promo_id(text))}"{"" if i == 0 else " hidden"}'
-        + (f' data-from="{E(a)}" data-to="{E(b)}"' if a else "") + f'>{text} '
+        + (f' data-from="{E(a)}" data-to="{E(b)}"' if a else "") + f'><span class="promo-l">{text}</span>'
+        f'<span class="promo-s">{short}</span> '
         f'<a href="{E(href)}"{" rel=\"noopener\"" if href.startswith("http") else ""}>{E(cta)}</a></p>'
-        for i, (text, cta, href, a, b) in enumerate(lines))
+        for i, (text, cta, href, a, b, short) in enumerate(lines))
     return (f'<div class="promo" role="region" aria-label="News from NAE"><div class="wrap">'
             f'<div class="promo-t" aria-live="off">{items}</div>'
             f'<button class="promo-p" type="button" aria-label="Pause messages" aria-pressed="false">&#10074;&#10074;</button>'
