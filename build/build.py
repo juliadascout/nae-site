@@ -151,6 +151,42 @@ def relink(doc):
         return f"{m.group(1)}{REDIRECTS[path]}{m.group(4)}"
     return _OWN_LINK.sub(one, doc)
 
+# Jules, 18 Dec 2026: "there should be an Inc. at the end of every NAE and National
+# Association of Estheticians.. branding 101" (matching @nae.inc and naeinc.ca). Applied
+# to every page as it is written, so templates, course data and the migrated journal
+# all follow it. Visible text and the readable attributes only: never inside scripts,
+# styles, quotes, code, addresses or file names. The Terms and Privacy pages keep
+# their legal wording as written.
+_BRAND = re.compile(r"(?<![\w@./-])(National Association of Estheticians|NAE)\b(?!\s*Inc\b)(?![-_/@]\w)(?!\.(?:ca|inc)\b)")
+_BRAND_SKIP = ("script", "style", "blockquote", "q", "code", "pre", "textarea")
+_BRAND_ATTR = re.compile(r'(\s(?:alt|title|aria-label|placeholder|content)=")([^"]*)(")')
+_BRAND_LEGAL = ("/privacy/", "/terms/")
+def _brand_text(t):
+    return _BRAND.sub(lambda m: m.group(1) + (" Inc" if t[m.end():m.end() + 1] == "." else " Inc."), t)
+def brand_inc(doc, path=""):
+    if path in _BRAND_LEGAL and "<main" in doc and "</main>" in doc:
+        # The legal wording inside <main> stays as written; header and footer follow.
+        head, rest = doc.split("<main", 1)
+        body, tail = rest.split("</main>", 1)
+        return brand_inc(head) + "<main" + body + "</main>" + brand_inc(tail)
+    out, skip = [], 0
+    parts = re.split(r"(<(?:script|style)\b.*?</(?:script|style)\s*>|<!--.*?-->|<[^>]+>)", doc, flags=re.S | re.I)
+    for part in parts:
+        if not part:
+            continue
+        if not part.startswith("<"):
+            out.append(part if skip else _brand_text(part))
+            continue
+        tag = re.match(r"<\s*(/?)\s*([a-zA-Z0-9]+)", part)
+        if tag and tag.group(2).lower() not in ("script", "style"):
+            name = tag.group(2).lower()
+            if name in _BRAND_SKIP and not part.endswith("/>"):
+                skip = max(skip + (-1 if tag.group(1) else 1), 0)
+            elif not tag.group(1) and not skip:
+                part = _BRAND_ATTR.sub(lambda m: m.group(1) + _brand_text(m.group(2)) + m.group(3), part)
+        out.append(part)
+    return "".join(out)
+
 def rebase(doc):
     """Puts BASE in front of every root-relative address in a page. At the root it
     returns the page untouched, so the default build is unchanged byte for byte."""
@@ -646,7 +682,7 @@ def shell(title, desc, path, body, canonical=None):
 {gtm_noscript()}{promo_banner(path)}<header class="hdr"><div class="wrap">
   <a class="brand" href="/"><picture>
     <source srcset="/brand/nae-wordmark-white.png" media="(prefers-color-scheme:dark)">
-    <img src="/brand/nae-wordmark-black.png" alt="NAE" width="128" height="46" decoding="async"></picture><span>Ontario</span></a>
+    <img src="/brand/nae-wordmark-black.png" alt="National Association of Estheticians (NAE)" width="128" height="46" decoding="async"></picture><span>Ontario</span></a>
   <nav class="nav">{nav_html}</nav>
   <a class="acct" href="/account/"{' aria-current="page"' if path == "/account/" else ""}>Account</a>
   <a class="btn btn-p" href="{SITE['booking']}" rel="noopener">Book a Call</a>
@@ -1364,6 +1400,9 @@ def team_people():
     return out
 
 def page_home():
+    # Kalleigh, 18 Dec 2026 (texts): the front page didn't say National Association of
+    # Estheticians, and naeinc.ca's first page felt more personable. So the hero
+    # names NAE in full and shows a founder line (wording from /our-team/).
     subs = {}
     for c in COURSES: subs.setdefault(c["subject"], []).append(c)
     # Each tile lands on its own section of the course list. They all pointed at
@@ -1386,6 +1425,7 @@ def page_home():
         f'<h3>{E(l["name"])}</h3><p>{E(l["region"])}</p></div></a>' for l in home_locs)
     media = hero_media()
     body = f"""<div class="wrap hero{' has-media' if media else ''}"><div class="hero-copy">
+  <p class="hero-org">National Association of Estheticians Inc.</p>
   <p class="eyebrow">Learn by doing &middot; Ontario</p>
   <h1>Hands-on beauty courses,<br>with a trainer beside you.</h1>
   <p class="lede">{len(COURSES)} hands-on beauty courses in {E(subject_sentence())}.
@@ -1395,6 +1435,8 @@ def page_home():
     <a class="btn btn-p" href="/courses/">Browse courses</a>
     <a class="btn btn-g" href="{SITE['booking']}" rel="noopener">Book a call</a></div>
   <p class="hero-call">Questions? Call <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a></p>
+  <a class="hero-founder" href="/our-team/"><img src="/media/people/kalleigh-sharp-thumb.jpg" alt="" width="48" height="48" decoding="async">
+    <span>Run by founder <b>Kalleigh Sharp</b>, who writes our curriculum and teaches hair courses.</span></a>
   <div class="stats">
     <div><b class="tnum">{len(COURSES)}</b><span>Courses</span></div>
     <div><b class="tnum">{len(home_open)}</b><span>Schools open</span></div>
@@ -1873,7 +1915,7 @@ SCHOLARSHIP_QS = [
 ]
 SCHOLARSHIP_EXPERIENCE = ["New to beauty", "Some beauty training", "Working in beauty now", "Run my own beauty business"]
 SCHOLARSHIP_HEARD = ["Instagram", "Facebook", "TikTok", "Google search", "A friend or family member",
-  "A current or past NAE student", "Cosmetic Brands of North America", "Other"]
+  "A current or past NAE Inc. student", "Cosmetic Brands of North America", "Other"]
 
 def page_scholarship():
     fld = _fld
@@ -3544,7 +3586,7 @@ def taxonomy_pages(entries):
         out.append((f"/{kind}/{slug}/", f"{head} | {SITE['short']}",
                     f"{len(posts)} post{'s' if len(posts) != 1 else ''} "
                     f"{'filed under' if kind == 'category' else 'tagged'} {name} "
-                    f"from {SITE['legal']}.",
+                    f"from {SITE['legal']}",
                     f'<div class="wrap pad"><p class="eyebrow">{label}</p>'
                     f'<h1 style="margin-bottom:.7rem">{E(name)}</h1>'
                     f'<p class="lede" style="margin-bottom:1.6rem">'
@@ -3693,7 +3735,7 @@ written = 0
 for path, doc in docs:
     d = os.path.join(OUT, path.strip("/"))
     os.makedirs(d, exist_ok=True)
-    open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(rebase(relink(doc)))
+    open(os.path.join(d, "index.html"), "w", encoding="utf-8").write(rebase(relink(brand_inc(doc, path))))
     written += 1
 
 # Every address each course has been published at (see MOVED above). Committed
@@ -3731,7 +3773,7 @@ _404 = shell(
     '</div></div></div>')
 if check(_404, strict=True, path="/404.html")[0]:
     raise SystemExit("the 404 page itself trips the compliance gate")
-open(f"{OUT}/404.html", "w", encoding="utf-8").write(rebase(relink(_404)))
+open(f"{OUT}/404.html", "w", encoding="utf-8").write(rebase(relink(brand_inc(_404))))
 
 
 open(f"{OUT}/sitemap.xml","w").write(

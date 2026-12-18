@@ -761,6 +761,11 @@ h1,h2{text-wrap:balance}
    studio photo used would cut them off, so the video keeps its own shape. */
 .hero.has-media .hero-media:has(video){aspect-ratio:16/9;align-self:center}
 .hero-call{margin:.9rem 0 0;font-size:.92rem;color:var(--muted)}
+.hero-org{margin:0 0 .35rem;font-weight:700;font-size:clamp(1rem,2.4vw,1.2rem);letter-spacing:.02em;color:var(--vir-ink)}
+.hero-founder{display:flex;align-items:center;gap:.7rem;margin:1rem 0 0;max-width:46ch;font-size:.92rem;color:var(--muted);text-decoration:none}
+.hero-founder img{flex:none;width:48px;height:48px;border-radius:50%;object-fit:cover}
+.hero-founder b{color:var(--vir-ink)}
+.hero-founder:hover span,.hero-founder:focus-visible span{text-decoration:underline}
 .hero-call a{color:var(--vir-ink);font-weight:600}
 
 /* ---- Redesign of /courses/ and /locations/ (Julia, 15 Dec 2026) ----

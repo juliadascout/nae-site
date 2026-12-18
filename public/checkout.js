@@ -211,7 +211,7 @@
     newsBox.id = "co-news";
     newsBox.name = "news";
     newsLab.appendChild(newsBox);
-    newsLab.appendChild(document.createTextNode(" Email me about this course and NAE news. Unsubscribe anytime."));
+    newsLab.appendChild(document.createTextNode(" Email me about this course and NAE Inc. news. Unsubscribe anytime."));
     panel.appendChild(newsLab);
 
     summary = panel.appendChild(el("div", "co-sum"));
