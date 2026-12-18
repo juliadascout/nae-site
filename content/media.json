@@ -219,6 +219,11 @@
       "photo": "media/courses/micro-link-micro-loop-and-nano-ring-hair-extensions.jpg",
       "alt": "Students fitting hair extensions on a model"
     },
+    "crs-classic-weave-hair-extensions": {"photo": "media/courses/classic-weave-hair-extensions.jpg", "alt": "Hair extension wefts sewn onto a braided track"},
+    "crs-classic-master-hair-extensions": {"photo": "media/courses/classic-master-hair-extensions.jpg", "alt": "A stylist sectioning hair to fit extensions"},
+    "crs-grand-master-hair-extensions": {"photo": "media/courses/grand-master-hair-extensions.jpg", "alt": "A stylist bonding hair extensions with a heat tool"},
+    "crs-basic-body-sugaring": {"photo": "media/courses/basic-body-sugaring.jpg", "alt": "Sugar paste being spread on a leg"},
+    "crs-brow-mapping": {"photo": "media/courses/brow-mapping.jpg", "alt": "A brow artist mapping eyebrows with a pencil"},
     "crs-braid-in-hair-extensions": {
       "photo": "media/courses/braid-in-hair-extensions.jpg",
       "alt": "A braid-in extensions graduate with her instructor"
