@@ -164,6 +164,7 @@
           <a href="#profile" role="tab" data-tab="profile" hidden>My Profile</a>
           <a href="#details" role="tab" data-tab="details">Details</a>
           <a href="#security" role="tab" data-tab="security">Security</a>
+          <a href="#site-change" role="tab" data-tab="site-change" hidden>Site Changes</a>
         </nav>
 
         <section class="dash-panel" role="tabpanel" data-tabpanel="home">
@@ -233,6 +234,22 @@
           </form>
           <p class="fine">To change your email address or close your account, call <a href="tel:+12899682028">289-968-2028</a> or
             email hello@naeinc.ca.</p>
+        </section>
+
+        <section class="dash-panel" role="tabpanel" data-tabpanel="site-change" hidden>
+          <h2>Ask for a Site Change</h2>
+          <p>Pick the page, say what to change, and add a photo if it helps. It goes to
+            admin@beautycourse.ca, and you'll get the reply by email.</p>
+          <p class="co-msg" data-msg="site-change" hidden></p>
+          <form data-form="site-change" novalidate>
+            <label class="fld"><span>Page</span><input id="sc-page" type="text" list="sc-pages" autocomplete="off"
+              placeholder="Start typing a page name, or paste its link" maxlength="300" required></label>
+            <datalist id="sc-pages"></datalist>
+            <label class="fld"><span>What should change?</span><textarea id="sc-change" rows="5" maxlength="4000" required
+              placeholder="For example: use the new photo, and change the second paragraph to say..."></textarea></label>
+            <label class="fld"><span>Photo (optional)</span><input id="sc-photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
+            <button class="btn btn-p" type="submit">Send Request</button>
+          </form>
         </section>
 
         <section class="dash-panel" role="tabpanel" data-tabpanel="security" hidden>
