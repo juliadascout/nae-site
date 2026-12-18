@@ -217,13 +217,28 @@
     },
     "crs-micro-link-micro-loop-and-nano-ring-hair-extensions": {
       "photo": "media/courses/micro-link-micro-loop-and-nano-ring-hair-extensions.jpg",
-      "alt": "Students fitting hair extensions on a model"
+      "alt": "A student fitting hair extensions on a client"
     },
-    "crs-classic-weave-hair-extensions": {"photo": "media/courses/classic-weave-hair-extensions.jpg", "alt": "Hair extension wefts sewn onto a braided track"},
-    "crs-classic-master-hair-extensions": {"photo": "media/courses/classic-master-hair-extensions.jpg", "alt": "A stylist sectioning hair to fit extensions"},
-    "crs-grand-master-hair-extensions": {"photo": "media/courses/grand-master-hair-extensions.jpg", "alt": "A stylist bonding hair extensions with a heat tool"},
-    "crs-basic-body-sugaring": {"photo": "media/courses/basic-body-sugaring.jpg", "alt": "Sugar paste being spread on a leg"},
-    "crs-brow-mapping": {"photo": "media/courses/brow-mapping.jpg", "alt": "A brow artist mapping eyebrows with a pencil"},
+    "crs-classic-weave-hair-extensions": {
+      "photo": "media/courses/classic-weave-hair-extensions.jpg",
+      "alt": "Hair extension wefts sewn onto a braided track"
+    },
+    "crs-classic-master-hair-extensions": {
+      "photo": "media/courses/classic-master-hair-extensions.jpg",
+      "alt": "A stylist sectioning hair to fit extensions"
+    },
+    "crs-grand-master-hair-extensions": {
+      "photo": "media/courses/grand-master-hair-extensions.jpg",
+      "alt": "A stylist bonding hair extensions with a heat tool"
+    },
+    "crs-basic-body-sugaring": {
+      "photo": "media/courses/basic-body-sugaring.jpg",
+      "alt": "Sugar paste being spread on a leg"
+    },
+    "crs-brow-mapping": {
+      "photo": "media/courses/brow-mapping.jpg",
+      "alt": "A brow artist mapping eyebrows with a pencil"
+    },
     "crs-braid-in-hair-extensions": {
       "photo": "media/courses/braid-in-hair-extensions.jpg",
       "alt": "A braid-in extensions graduate with her instructor"
@@ -307,6 +322,18 @@
     "crs-basic-body-wax-and-brazilian": {
       "photo": "media/courses/basic-body-waxing.jpg",
       "alt": "An instructor removing a wax strip from a model's leg"
+    },
+    "crs-locs-hair-extensions": {
+      "photo": "media/courses/locs-hair-extensions.jpg",
+      "alt": "An instructor matching extension hair colour with a client"
+    },
+    "crs-micro-bead-weave-hair-extensions": {
+      "photo": "media/courses/micro-bead-weave-hair-extensions.jpg",
+      "alt": "Finished long, wavy hair extensions at the NAE studio"
+    },
+    "crs-camille-master-hair-extensions": {
+      "photo": "media/courses/weave-master-hair-extensions.jpg",
+      "alt": "An instructor trimming finished hair extensions at the NAE studio"
     }
   },
   "extra_photos": {
