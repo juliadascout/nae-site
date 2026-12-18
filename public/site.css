@@ -436,6 +436,10 @@ hr.r{border:0;border-top:1px solid var(--rule-2);margin:1.15rem 0}
   .mbar b{font-size:1.15rem;color:var(--ink);display:block;line-height:1.1}
   .mbar span{font-size:.74rem;color:var(--muted)}
   .mbar .btn{flex:none;padding:.6rem 1.1rem}
+  /* Kalleigh's full wording, 17 Dec 2026: the pay button takes the room left
+     beside the price and Book a Call, and wraps to two lines if it must. */
+  .mbar .mbar-buy{flex:1 1 0;min-width:0;max-width:15rem;white-space:normal;
+    text-align:center;line-height:1.2;padding:.5rem .7rem;font-size:.82rem}
   @supports (padding:env(safe-area-inset-bottom)){
     .mbar{padding-bottom:calc(.7rem + env(safe-area-inset-bottom))}
   }
