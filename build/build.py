@@ -1452,7 +1452,7 @@ def page_home():
     school_btns = "".join(f'<a class="btn btn-g hm-pill" href="/locations/{slugify(l["name"])}/">{E(l["name"])}</a>' for l in home_open)
     body = f"""<section class="hm-mast"><div class="wrap">
   <p class="hm-mast-n">{E(SITE["legal"])}</p>
-  <p class="hm-mast-t">Beauty Courses | Become an Esthetician</p></div></section>
+  <p class="hm-mast-t"><span>Beauty Courses</span><span class="hm-mast-sep" aria-hidden="true"> | </span><span>Become an Esthetician</span></p></div></section>
 <section class="hm-video">{hero_media()}</section>
 <section class="wrap hm-sec">
   <h1 class="hm-h">Join Our Beauty School</h1>
