@@ -65,7 +65,7 @@ GTM_ID = os.environ.get("NAE_GTM_ID", "GTM-5KKRMVWX").strip()
 META_PIXEL_ID = os.environ.get("NAE_META_PIXEL", "467950154719847").strip()
 
 SITE = {"legal":"National Association of Estheticians Inc.","short":"NAE",
-        "phone":"289-968-2028","email":"info@naeinc.ca","domain":"https://beautycourse.ca",
+        "phone":"289-968-2028","email":"hello@naeinc.ca","domain":"https://beautycourse.ca",
         # Kalleigh's Google Calendar appointment schedule (a phone call with
         # her). Every booking link on the site points here. It replaced Setmore
         # on 29 Oct 2026: NAE is on Google Workspace now, so the schedule sits
@@ -1339,6 +1339,10 @@ def hero_media():
 UNLISTED_STUDIOS = {"loc-nf", "loc-kw"}
 # Kalleigh, 17 Dec 2026 (Jules: "do what she says"): the site says "2 schools, 2 pop-ups".
 POPUP_COUNT = 2
+# Kalleigh, 17 Dec 2026 12:14 PM: "add on the website that we have 20 pop ups across
+# Ontario and Ill get them organized over the next 3-4 weeks" (Jules, 18 Dec: "whatever
+# Kalleigh says, GOES"). Worded as on the way, since her own text puts them weeks out.
+POPUP_PLANNED = 20
 
 def team_people():
     """The real team from content/media.json, in the order listed. Empty until
@@ -1385,7 +1389,7 @@ def page_home():
   <p class="eyebrow">Learn by doing &middot; Ontario</p>
   <h1>Hands-on beauty courses,<br>with a trainer beside you.</h1>
   <p class="lede">{len(COURSES)} hands-on beauty courses in {E(subject_sentence())}.
-    {len(home_open)} schools, {POPUP_COUNT} pop-ups. Every course finishes with a certificate
+    {len(home_open)} schools and {POPUP_COUNT} pop-ups today, with {POPUP_PLANNED} pop-ups across Ontario on the way. Every course finishes with a certificate
     of completion, and kits are always optional.</p>
   <div style="display:flex;gap:.7rem;flex-wrap:wrap;margin-top:1.6rem">
     <a class="btn btn-p" href="/courses/">Browse courses</a>
@@ -1676,7 +1680,7 @@ def page_locations():
             + f'<section class="lsec" id="studios"><div class="wrap"><h2>Our studios</h2>'
               f'<div class="scards">{"".join(cards)}</div></div></section>'
             + f'<section class="lsec lsec-alt" id="popups"><div class="wrap"><h2>Pop-ups across Ontario</h2>'
-              f'<p class="lede">Hands-on training at local salons. Pick your area to see what\'s open, '
+              f'<p class="lede">{POPUP_PLANNED} pop-ups across Ontario on the way. Hands-on training at local salons. Pick your area to see what\'s open, '
               f'or ask us to bring a pop-up to you.</p><div class="rcards">{"".join(regs)}</div>'
               f'<p class="lsec-more"><a href="/areas-served/">Every town we serve</a></p></div></section>'
             + '<section class="cta-band"><div class="wrap"><div><h2>Don\'t see your city?</h2>'
