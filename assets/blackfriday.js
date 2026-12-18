@@ -55,7 +55,7 @@
     newsBox.id = "bf-news";
     newsBox.name = "news";
     newsLab.appendChild(newsBox);
-    newsLab.appendChild(document.createTextNode(" Email me about this course and NAE news. Unsubscribe anytime."));
+    newsLab.appendChild(document.createTextNode(" Email me about this course and NAE Inc. news. Unsubscribe anytime."));
     list.parentNode.insertBefore(newsLab, list);
     /* Who they are paying, before Stripe's page on another address (the same
        line as the course pages). */
