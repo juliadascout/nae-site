@@ -1010,9 +1010,9 @@ h1,h2{text-wrap:balance}
    a full-width video, the course list as categories that open, four step cards, and
    the colour band. Colours come from the theme tokens, so dark mode follows. */
 .hm-mast{text-align:center;padding:1.4rem 0 1.2rem;border-bottom:1px solid var(--rule)}
-.hm-mast-n{margin:0 auto;max-width:22ch;font:700 clamp(1.25rem,4.2vw,2rem)/1.2 var(--display);color:var(--ink);text-wrap:balance}
+.hm-mast-n{margin:0 auto;font:700 clamp(1.25rem,4.2vw,2rem)/1.2 var(--display);color:var(--ink);text-wrap:balance}
 .hm-mast-t{margin:.4rem 0 0;font-size:clamp(.78rem,1.5vw,.86rem);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-@media (max-width:480px){.hm-mast-t span{display:block}.hm-mast-sep{display:none!important}}
+@media (max-width:480px){.hm-mast-n{max-width:20ch}.hm-mast-t span{display:block}.hm-mast-sep{display:none!important}}
 .hm-video .hero-media{margin:0;border-radius:0;aspect-ratio:16/9;max-height:78vh;width:100%}
 .hm-video .hero-media video,.hm-video .hero-media img{object-fit:cover}
 .hm-sec{padding-block:clamp(2.2rem,5vw,3.4rem) 0;text-align:center}
