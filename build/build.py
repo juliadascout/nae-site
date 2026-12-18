@@ -3039,6 +3039,7 @@ def page_account():
           <a href="#profile" role="tab" data-tab="profile" hidden>My Profile</a>
           <a href="#details" role="tab" data-tab="details">Details</a>
           <a href="#security" role="tab" data-tab="security">Security</a>
+          <a href="#site-change" role="tab" data-tab="site-change" hidden>Site Changes</a>
         </nav>
 
         <section class="dash-panel" role="tabpanel" data-tabpanel="home">
@@ -3108,6 +3109,22 @@ def page_account():
           </form>
           <p class="fine">To change your email address or close your account, call {TEL} or
             email {E(SITE['email'])}.</p>
+        </section>
+
+        <section class="dash-panel" role="tabpanel" data-tabpanel="site-change" hidden>
+          <h2>Ask for a site change</h2>
+          <p>Pick the page, say what to change, and add a photo if it helps. It goes to
+            admin@beautycourse.ca, and you'll get the reply by email.</p>
+          <p class="co-msg" data-msg="site-change" hidden></p>
+          <form data-form="site-change" novalidate>
+            <label class="fld"><span>Page</span><input id="sc-page" type="text" list="sc-pages" autocomplete="off"
+              placeholder="Start typing a page name, or paste its link" maxlength="300" required></label>
+            <datalist id="sc-pages"></datalist>
+            <label class="fld"><span>What should change?</span><textarea id="sc-change" rows="5" maxlength="4000" required
+              placeholder="For example: use the new photo, and change the second paragraph to say..."></textarea></label>
+            <label class="fld"><span>Photo (optional)</span><input id="sc-photo" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></label>
+            <button class="btn btn-p" type="submit">Send request</button>
+          </form>
         </section>
 
         <section class="dash-panel" role="tabpanel" data-tabpanel="security" hidden>
@@ -3731,6 +3748,14 @@ with open(os.path.join(OUT, "brand", "tokens-prefixed.css"), "w", encoding="utf-
     f.write("/* Generated from tokens.css by the website build. Do not edit:\n"
             "   change the palette in nae-site/build/tokens.css. */\n\n" + _prefixed)
 
+
+# The page list behind the account page's "Ask for a site change" picker: every
+# page this build writes, with its title, the site's own pages first.
+_titles = {p: t for p, t, _, _ in ALL}
+_site_pages = sorted(((p, _brand_text(re.sub(r"\s*\|\s*NAE\b.*$", "", _titles.get(p, p))).strip() or p) for p, _ in docs),
+                     key=lambda x: (x[0] not in GENERATED, x[1].lower()))
+with open(os.path.join(OUT, "site-pages.json"), "w", encoding="utf-8") as f:
+    json.dump([{"path": p, "title": t} for p, t in _site_pages], f, ensure_ascii=False, separators=(",", ":"))
 
 written = 0
 for path, doc in docs:
