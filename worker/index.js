@@ -16,6 +16,7 @@ import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
 import { loadLive, classesPage, isRegionPage } from "./workshops.js";
 import { holidayDeal, dealTag } from "./holiday.js";
 import { ROI_PATH, handleRoi } from "./roi.js";
+import { SITE_CHANGE_PATH, handleSiteChange } from "./sitechange.js";
 
 /* The site is static. This Worker serves it, and adds the endpoints a
    checkout needs, because a checkout cannot be done safely from the page alone:
@@ -149,6 +150,11 @@ export default {
       }
       /* What this signed-in person has bought, for the account page. */
       if (path === "/api/account/courses" && request.method === "GET") return myCourses(request, env, prices);
+      /* A change to the website, asked for by staff on their account page (sitechange.js). */
+      if (path === SITE_CHANGE_PATH && request.method === "POST") {
+        try { return await handleSiteChange(request, env, ctx); }
+        catch (e) { return fail(500, "Not available just now", e.message); }
+      }
       /* A question from the Contact page (enquiries.js). */
       if (path === ENQUIRY_PATH && request.method === "POST") {
         return handleEnquiry(request, env, ctx, prices);

@@ -288,3 +288,5 @@ __marimo__/
 !content/holiday.json
 # Job postings on /careers/ (build.py) and the ids the Worker accepts.
 !content/careers.json
+# The page list behind the account page's site change picker (build.py). Public on purpose.
+!public/site-pages.json
