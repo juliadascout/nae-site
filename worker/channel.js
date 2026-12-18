@@ -39,7 +39,7 @@ export const HEARD = [
   ["friend", "A friend or family member", "referral"],
   ["salon", "An instructor or salon", "referral"],
   ["indeed", "Indeed or a job site", "jobs"],
-  ["email", "An email from NAE", "email"],
+  ["email", "An email from NAE Inc.", "email"],
   ["other", "Somewhere else", "unknown"],
 ];
 const HEARD_CHANNEL = Object.fromEntries(HEARD.map(([v, , ch]) => [v, ch]));

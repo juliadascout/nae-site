@@ -77,7 +77,7 @@
       if (!$("phone").value && u.phone) $("phone").value = u.phone;
       form.querySelector("[data-acct]").hidden = true;
       var note = form.querySelector("[data-signed]");
-      note.textContent = "You are signed in as " + u.email + ". Your application will be linked to your NAE account.";
+      note.textContent = "You are signed in as " + u.email + ". Your application will be linked to your NAE Inc. account.";
       note.hidden = false;
     })
     .catch(function () { /* not signed in */ });
@@ -146,8 +146,8 @@
         var acct = res.j.account;
         var text = "Thank you! Your application has been sent. We have emailed a receipt to " + a.email +
           " and will contact you there about next steps.";
-        if (acct === "created") text += " Your NAE account is ready and you are signed in.";
-        else if (acct === "existing") text += " It is linked to your NAE account.";
+        if (acct === "created") text += " Your NAE Inc. account is ready and you are signed in.";
+        else if (acct === "existing") text += " It is linked to your NAE Inc. account.";
         else if (acct === "failed") text += " We could not make your account just now" +
           (res.j.accountMessage ? " (" + res.j.accountMessage + ")" : "") + ", but your application is in. You can sign up any time on the Account page.";
         say(text, "done");

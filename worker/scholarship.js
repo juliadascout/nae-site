@@ -42,7 +42,7 @@ export const QUESTIONS = [
 ];
 export const EXPERIENCE = ["New to beauty", "Some beauty training", "Working in beauty now", "Run my own beauty business"];
 export const HEARD = ["Instagram", "Facebook", "TikTok", "Google search", "A friend or family member",
-  "A current or past NAE student", "Cosmetic Brands of North America", "Other"];
+  "A current or past NAE Inc. student", "Cosmetic Brands of North America", "Other"];
 
 const PER_HOUR = 3;        // applications from one network address
 const IP_HOURS = 24;       // then the address is cleared from the row

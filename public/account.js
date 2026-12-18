@@ -213,7 +213,7 @@
     box.textContent = "";
     var role = me.user.role, staff = !!ROLE[role];
     var list = [];
-    if (staff && me.apps) list.push(["#tools", "The NAE app", "Home, and every section your role opens"]);
+    if (staff && me.apps) list.push(["#tools", "The NAE Inc. app", "Home, and every section your role opens"]);
     var applicant = !staff && me.applicant;
     if (applicant && applicant.booking) list.push([applicant.booking, "Book a call", "Pick a time to talk about teaching with us"]);
     if ((!staff && !applicant) || courseCount) list.push(["#courses", "My Courses", courseCount ? courseCount + (courseCount === 1 ? " course" : " courses") : "What you have booked"]);
