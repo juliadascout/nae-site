@@ -1402,7 +1402,8 @@ def team_people():
 def page_home():
     # Kalleigh, 18 Dec 2026 (texts): the front page didn't say National Association of
     # Estheticians, and naeinc.ca's first page felt more personable. So the hero
-    # names NAE in full and shows a founder line (wording from /our-team/).
+    # names NAE in full and shows a founder line. Jules, 18 Dec: no claim about which
+    # courses she teaches (she teaches several), just her name, title and photo.
     subs = {}
     for c in COURSES: subs.setdefault(c["subject"], []).append(c)
     # Each tile lands on its own section of the course list. They all pointed at
@@ -1436,7 +1437,7 @@ def page_home():
     <a class="btn btn-g" href="{SITE['booking']}" rel="noopener">Book a call</a></div>
   <p class="hero-call">Questions? Call <a href="tel:+1{re.sub(r'\D', '', SITE['phone'])}">{E(SITE['phone'])}</a></p>
   <a class="hero-founder" href="/our-team/"><img src="/media/people/kalleigh-sharp-thumb.jpg" alt="" width="48" height="48" decoding="async">
-    <span>Run by founder <b>Kalleigh Sharp</b>, who writes our curriculum and teaches hair courses.</span></a>
+    <span>Meet our founder and CEO, <b>Kalleigh Sharp</b>.</span></a>
   <div class="stats">
     <div><b class="tnum">{len(COURSES)}</b><span>Courses</span></div>
     <div><b class="tnum">{len(home_open)}</b><span>Schools open</span></div>
