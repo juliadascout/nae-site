@@ -62,38 +62,67 @@ export function checkoutReady(env) {
    that shuts the Pay button and leaves Book a call, instead of a button that
    fails, and /api/checkout/health names the hold.
 
-   Remembered for ten minutes per isolate, so a page view is not a Stripe call.
-   If Stripe cannot be asked (a network error, or a restricted key without
-   account read), the answer is null - unknown - and checkout stays as the
-   configuration says: a passing error never shuts a working checkout. An
-   unknown answer is remembered for one minute only. */
+   Advisory, so it never stands in the way of a working checkout:
+   - remembered for ten minutes per isolate, so a page view is not a Stripe call;
+   - one read at a time: requests that arrive while a read is out share it;
+   - three seconds at most; a read that is slow or fails is "unknown" (null),
+     and unknown leaves checkout as the configuration says;
+   - a failed read never replaces an answer that is still fresh, and an older
+     read that finishes late never replaces a newer one. */
 const ACCOUNT_TTL_MS = 10 * 60 * 1000;
 const ACCOUNT_UNKNOWN_TTL_MS = 60 * 1000;
-let accountCache = { key: null, at: 0, ttl: 0, value: null };
+const ACCOUNT_TIMEOUT_MS = 3000;
+const emptyCache = () => ({ key: null, at: 0, ttl: 0, value: null, seq: 0 });
+let accountCache = emptyCache();
+let accountInflight = { key: null, promise: null };
+let accountSeq = 0;
 
+/* For the tests: start from nothing. */
 export function forgetAccountStatus() {
-  accountCache = { key: null, at: 0, ttl: 0, value: null };
+  accountCache = emptyCache();
+  accountInflight = { key: null, promise: null };
 }
 
-export async function accountStatus(env, now = Date.now()) {
-  if (keyProblem(env)) return null;
-  const key = env.STRIPE_SECRET_KEY;
-  if (accountCache.key === key && now - accountCache.at < accountCache.ttl) return accountCache.value;
-  let value = null;
+async function readAccount(env) {
   try {
-    const a = await stripe(env, "GET", "/account");
+    const a = await stripe(env, "GET", "/account", undefined, { timeoutMs: ACCOUNT_TIMEOUT_MS });
     const req = (a && a.requirements) || {};
-    value = {
+    return {
       chargesEnabled: a.charges_enabled !== false,
       payoutsEnabled: a.payouts_enabled !== false,
       disabledReason: req.disabled_reason || null,
       pastDue: Array.isArray(req.past_due) ? req.past_due.length : 0,
     };
   } catch (e) {
-    value = null;
+    return null;
   }
-  accountCache = { key, at: now, ttl: value ? ACCOUNT_TTL_MS : ACCOUNT_UNKNOWN_TTL_MS, value };
-  return value;
+}
+
+/* fresh: read now even if a remembered answer is fresh (the health page). */
+export async function accountStatus(env, { fresh = false, now = () => Date.now() } = {}) {
+  if (keyProblem(env)) return null;
+  const key = env.STRIPE_SECRET_KEY;
+  const live = () => accountCache.key === key && now() - accountCache.at < accountCache.ttl;
+  if (!fresh && live()) return accountCache.value;
+  if (!fresh && accountInflight.key === key && accountInflight.promise) return accountInflight.promise;
+
+  const seq = ++accountSeq;
+  const promise = (async () => {
+    const value = await readAccount(env);
+    const known = live() && accountCache.value ? accountCache.value : null;
+    /* Unknown never wipes a known answer that is still fresh. */
+    if (!value && known) return known;
+    /* A newer read already landed: keep it. */
+    if (accountCache.key === key && accountCache.seq > seq) return accountCache.value;
+    accountCache = { key, at: now(), ttl: value ? ACCOUNT_TTL_MS : ACCOUNT_UNKNOWN_TTL_MS, value, seq };
+    return value;
+  })();
+  if (!fresh) accountInflight = { key, promise };
+  try {
+    return await promise;
+  } finally {
+    if (accountInflight.promise === promise) accountInflight = { key: null, promise: null };
+  }
 }
 
 /* Configured, and Stripe has not paused charges on the account. */
@@ -119,17 +148,27 @@ function form(obj, prefix = "", out = new URLSearchParams()) {
   return out;
 }
 
-export async function stripe(env, method, path, params) {
+export async function stripe(env, method, path, params, { timeoutMs = 0 } = {}) {
   const problem = keyProblem(env);
   if (problem) throw new Error(problem);
-  const r = await fetch(`${API}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
-      ...(params ? { "content-type": "application/x-www-form-urlencoded" } : {}),
-    },
-    body: params ? form(params).toString() : undefined,
-  });
+  /* A deadline only where the caller asks for one (the account lookup): the
+     payment calls keep waiting for Stripe's answer, as they always have. */
+  const ctl = timeoutMs > 0 && typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+  let r;
+  try {
+    r = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+        ...(params ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+      },
+      body: params ? form(params).toString() : undefined,
+      ...(ctl ? { signal: ctl.signal } : {}),
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const body = await r.json().catch(() => null);
   if (!r.ok) {
     const msg = body && body.error ? `${body.error.type || ""} ${body.error.message || ""}`.trim() : `HTTP ${r.status}`;
@@ -554,9 +593,10 @@ export async function health(env) {
     const right = Number(r.percentage) === 13 && r.inclusive === false && r.active === true;
     if (!right) return { ...out, ok: false, reason: "the tax rate is not an active, exclusive 13%" };
     if (!out.webhookSecretSet) return { ...out, ok: false, reason: "STRIPE_WEBHOOK_SECRET is not set" };
-    /* Fresh, not the remembered answer: this page is where a hold is checked. */
-    forgetAccountStatus();
-    const a = await accountStatus(env);
+    /* Fresh, not the remembered answer: this page is where a hold is checked.
+       If Stripe cannot be asked just now, a known answer that is still fresh
+       stands. */
+    const a = await accountStatus(env, { fresh: true });
     out.account = a
       ? { chargesEnabled: a.chargesEnabled, payoutsEnabled: a.payoutsEnabled, disabledReason: a.disabledReason, pastDue: a.pastDue }
       : null;

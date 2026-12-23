@@ -96,6 +96,42 @@
     });
   });
 
+  /* While Stripe holds the account (worker/stripe.js accountStatus), the
+     checkout says closed and every reservation would be refused. Take the
+     reservation controls away instead of letting someone type their email
+     and press a button that cannot work, and point at the page's own Book a
+     call link. If the answer cannot be read, nothing changes. */
+  if (cards.length) {
+    fetch("/api/checkout/config", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (cfg) {
+        if (!cfg || cfg.enabled !== false) return;
+        cards.forEach(function (card) {
+          card.querySelectorAll("[data-go], [data-kit]").forEach(function (n) {
+            var row = n.closest("label") || n;
+            row.hidden = true;
+            if (n.tagName === "BUTTON") n.disabled = true;
+          });
+        });
+        root.querySelectorAll(".bf-email, .co-news, .bf-who").forEach(function (n) { n.hidden = true; });
+        var call = document.querySelector('a[href^="https://calendar.app.google/"]');
+        msg.textContent = "Online payment is paused just now. ";
+        if (call) {
+          var a = document.createElement("a");
+          a.href = call.href;
+          a.rel = "noopener";
+          a.textContent = "You can also book a call and we will invoice you.";
+          msg.appendChild(a);
+        } else {
+          msg.appendChild(document.createTextNode("You can also book a call and we will invoice you."));
+        }
+        msg.hidden = false;
+        msg.setAttribute("data-kind", "info");
+        msg.setAttribute("role", "status");
+      })
+      .catch(function () { /* unknown: leave the page as it is */ });
+  }
+
   /* Back from Stripe. The address is cleaned so a reload does not repeat it. */
   var params = new URLSearchParams(location.search);
   var sid = params.get("paid");
