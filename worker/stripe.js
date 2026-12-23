@@ -51,6 +51,63 @@ export function checkoutReady(env) {
   return env.CHECKOUT_ENABLED === "true" && !keyProblem(env) && !!env.STRIPE_WEBHOOK_SECRET;
 }
 
+/* Can the Stripe account take a charge right now?
+
+   Configured is not the same as able to charge. From 29 Oct to 1 Dec 2026
+   Stripe held the account for a business document and a photo ID: incoming
+   charges were paused the whole time, and from about 27 Nov Stripe refused to
+   make new checkout sessions at all. Every Pay press in those days ended on
+   "Could not start the payment" (the 8 checkout_error events in GA4, 29 Nov to
+   1 Dec), and nothing on the site said why. This asks Stripe, so a hold like
+   that shuts the Pay button and leaves Book a call, instead of a button that
+   fails, and /api/checkout/health names the hold.
+
+   Remembered for ten minutes per isolate, so a page view is not a Stripe call.
+   If Stripe cannot be asked (a network error, or a restricted key without
+   account read), the answer is null - unknown - and checkout stays as the
+   configuration says: a passing error never shuts a working checkout. An
+   unknown answer is remembered for one minute only. */
+const ACCOUNT_TTL_MS = 10 * 60 * 1000;
+const ACCOUNT_UNKNOWN_TTL_MS = 60 * 1000;
+let accountCache = { key: null, at: 0, ttl: 0, value: null };
+
+export function forgetAccountStatus() {
+  accountCache = { key: null, at: 0, ttl: 0, value: null };
+}
+
+export async function accountStatus(env, now = Date.now()) {
+  if (keyProblem(env)) return null;
+  const key = env.STRIPE_SECRET_KEY;
+  if (accountCache.key === key && now - accountCache.at < accountCache.ttl) return accountCache.value;
+  let value = null;
+  try {
+    const a = await stripe(env, "GET", "/account");
+    const req = (a && a.requirements) || {};
+    value = {
+      chargesEnabled: a.charges_enabled !== false,
+      payoutsEnabled: a.payouts_enabled !== false,
+      disabledReason: req.disabled_reason || null,
+      pastDue: Array.isArray(req.past_due) ? req.past_due.length : 0,
+    };
+  } catch (e) {
+    value = null;
+  }
+  accountCache = { key, at: now, ttl: value ? ACCOUNT_TTL_MS : ACCOUNT_UNKNOWN_TTL_MS, value };
+  return value;
+}
+
+/* Configured, and Stripe has not paused charges on the account. */
+export async function checkoutOpen(env) {
+  if (!checkoutReady(env)) return false;
+  const a = await accountStatus(env);
+  return !a || a.chargesEnabled;
+}
+
+/* What a hold looks like in a log line and on the health page: never anything
+   about the buyer, only Stripe's own reason code. */
+export const holdReason = (a) =>
+  `Stripe has paused charges on the account${a && a.disabledReason ? ` (${a.disabledReason})` : ""}`;
+
 /* Stripe takes form encoding with bracketed keys: line_items[0][price_data][currency]. */
 function form(obj, prefix = "", out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -497,6 +554,13 @@ export async function health(env) {
     const right = Number(r.percentage) === 13 && r.inclusive === false && r.active === true;
     if (!right) return { ...out, ok: false, reason: "the tax rate is not an active, exclusive 13%" };
     if (!out.webhookSecretSet) return { ...out, ok: false, reason: "STRIPE_WEBHOOK_SECRET is not set" };
+    /* Fresh, not the remembered answer: this page is where a hold is checked. */
+    forgetAccountStatus();
+    const a = await accountStatus(env);
+    out.account = a
+      ? { chargesEnabled: a.chargesEnabled, payoutsEnabled: a.payoutsEnabled, disabledReason: a.disabledReason, pastDue: a.pastDue }
+      : null;
+    if (a && !a.chargesEnabled) return { ...out, ok: false, reason: holdReason(a) };
     return { ...out, ok: out.enabled, reason: out.enabled ? "ready" : "CHECKOUT_ENABLED is not true" };
   } catch (e) {
     return { ...out, ok: false, reason: e.message };
