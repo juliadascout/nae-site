@@ -64,7 +64,10 @@ export function checkoutReady(env) {
 
    Advisory, so it never stands in the way of a working checkout:
    - remembered for ten minutes per isolate, so a page view is not a Stripe call;
-   - one read at a time: requests that arrive while a read is out share it;
+   - no read is shared between requests: Cloudflare drops a promise's
+     continuation when the request that started it has ended, so a shared
+     read could leave later requests waiting on nothing. Each request that
+     finds no fresh answer does its own read, bounded below;
    - three seconds at most; a read that is slow or fails is "unknown" (null),
      and unknown leaves checkout as the configuration says;
    - a failed read never replaces an answer that is still fresh, and an older
@@ -74,13 +77,11 @@ const ACCOUNT_UNKNOWN_TTL_MS = 60 * 1000;
 const ACCOUNT_TIMEOUT_MS = 3000;
 const emptyCache = () => ({ key: null, at: 0, ttl: 0, value: null, seq: 0 });
 let accountCache = emptyCache();
-let accountInflight = { key: null, promise: null };
 let accountSeq = 0;
 
 /* For the tests: start from nothing. */
 export function forgetAccountStatus() {
   accountCache = emptyCache();
-  accountInflight = { key: null, promise: null };
 }
 
 async function readAccount(env) {
@@ -104,25 +105,15 @@ export async function accountStatus(env, { fresh = false, now = () => Date.now()
   const key = env.STRIPE_SECRET_KEY;
   const live = () => accountCache.key === key && now() - accountCache.at < accountCache.ttl;
   if (!fresh && live()) return accountCache.value;
-  if (!fresh && accountInflight.key === key && accountInflight.promise) return accountInflight.promise;
-
   const seq = ++accountSeq;
-  const promise = (async () => {
-    const value = await readAccount(env);
-    const known = live() && accountCache.value ? accountCache.value : null;
-    /* Unknown never wipes a known answer that is still fresh. */
-    if (!value && known) return known;
-    /* A newer read already landed: keep it. */
-    if (accountCache.key === key && accountCache.seq > seq) return accountCache.value;
-    accountCache = { key, at: now(), ttl: value ? ACCOUNT_TTL_MS : ACCOUNT_UNKNOWN_TTL_MS, value, seq };
-    return value;
-  })();
-  if (!fresh) accountInflight = { key, promise };
-  try {
-    return await promise;
-  } finally {
-    if (accountInflight.promise === promise) accountInflight = { key: null, promise: null };
-  }
+  const value = await readAccount(env);
+  const known = live() && accountCache.value ? accountCache.value : null;
+  /* Unknown never wipes a known answer that is still fresh. */
+  if (!value && known) return known;
+  /* A newer read already landed: keep it. */
+  if (accountCache.key === key && accountCache.seq > seq) return accountCache.value;
+  accountCache = { key, at: now(), ttl: value ? ACCOUNT_TTL_MS : ACCOUNT_UNKNOWN_TTL_MS, value, seq };
+  return value;
 }
 
 /* Configured, and Stripe has not paused charges on the account. */
@@ -155,7 +146,7 @@ export async function stripe(env, method, path, params, { timeoutMs = 0 } = {}) 
      payment calls keep waiting for Stripe's answer, as they always have. */
   const ctl = timeoutMs > 0 && typeof AbortController === "function" ? new AbortController() : null;
   const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
-  let r;
+  let r, body;
   try {
     r = await fetch(`${API}${path}`, {
       method,
@@ -166,10 +157,13 @@ export async function stripe(env, method, path, params, { timeoutMs = 0 } = {}) 
       body: params ? form(params).toString() : undefined,
       ...(ctl ? { signal: ctl.signal } : {}),
     });
+    /* The deadline covers the body too: a reply that stalls halfway is as
+       stuck as one that never starts. */
+    body = await r.json().catch(() => null);
   } finally {
     if (timer) clearTimeout(timer);
   }
-  const body = await r.json().catch(() => null);
+  if (ctl && ctl.signal.aborted) throw new Error(`Stripe did not answer ${method} ${path} in time`);
   if (!r.ok) {
     const msg = body && body.error ? `${body.error.type || ""} ${body.error.message || ""}`.trim() : `HTTP ${r.status}`;
     throw new Error(`Stripe refused ${method} ${path}: ${msg}`);

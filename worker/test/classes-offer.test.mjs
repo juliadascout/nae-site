@@ -185,6 +185,32 @@ check('a class reserved with the box ticked records express consent', res.status
   check('...and asks the checkout for nothing else', sent.length === 0, JSON.stringify(sent));
 }
 
+/* Back from Stripe during a hold: the cancellation line stays, it is not
+   replaced by the paused line when the config answer arrives. */
+{
+  const { runInNewContext } = await import('node:vm');
+  const mk = (tag = 'DIV') => ({ tagName: tag, children: [], value: '', hidden: false, attrs: {}, appendChild(c) { this.children.push(c); return c; },
+    setAttribute(k, v) { this.attrs[k] = v; }, scrollIntoView() {}, focus() {}, closest() { return null; },
+    checkValidity() { return true; }, addEventListener(t, f) { this.on = f; } });
+  const msg = mk('P'), go = mk('BUTTON'), list = mk();
+  list.parentNode = { insertBefore() {} };
+  const card = { querySelector: (q) => ({ '[data-go]': go, '[data-kit]': null, '[data-studio]': { value: 'loc-rch' }, h2: { textContent: 'Threading' } })[q],
+    querySelectorAll: () => [go], getAttribute: () => tw.id };
+  const root = { querySelector: (q) => (q === '[data-msg]' ? msg : q === '[data-live-classes]' ? list : null),
+    querySelectorAll: (q) => (q === '[data-offer]' ? [card] : []) };
+  const loc = { search: '?checkout=cancelled', pathname: '/classes/', assign() {} };
+  runInNewContext(readFileSync(new URL('../../assets/blackfriday.js', import.meta.url), 'utf8'), {
+    document: { getElementById: () => root, createElement: (t) => mk(String(t).toUpperCase()), createTextNode: (t) => ({ textContent: t }),
+      querySelector: () => ({ href: 'https://calendar.app.google/LCuCVyxqmcADXTeH6' }) },
+    window: {}, location: loc, history: { replaceState() { loc.search = ''; } },
+    URLSearchParams, sessionStorage: {},
+    fetch: async (u) => (u === '/api/checkout/config' ? { ok: true, json: async () => ({ enabled: false }) } : { ok: false, json: async () => ({}) }),
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  check('back from Stripe during a hold, the cancellation line is not replaced (controls still hidden)',
+    /cancelled/.test(msg.textContent) && !/paused/.test(msg.textContent) && go.hidden === true, msg.textContent);
+}
+
 /* Paid: the three-day class books all three days. */
 const total = Math.round(1500 * 1.13 * 100);
 const session = {

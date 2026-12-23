@@ -55,6 +55,7 @@ let account = { charges_enabled: true, payouts_enabled: true, requirements: { di
 let accountFails = false;
 let accountDelayMs = 0;      // answer the account read this late
 let accountHangs = false;    // never answer it (until the caller gives up)
+let accountStallsBody = false; // send headers, then never finish the body
 const createdRates = [];
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
@@ -72,6 +73,13 @@ globalThis.fetch = async (url, init = {}) => {
       return new Promise((_, reject) => {
         if (init.signal) init.signal.addEventListener('abort', () => reject(new Error('aborted')));
       });
+    }
+    if (accountStallsBody) {
+      const stream = new ReadableStream({ start(c) {
+        c.enqueue(new TextEncoder().encode('{"id":"acct_test",'));
+        if (init.signal) init.signal.addEventListener('abort', () => c.error(new Error('aborted')));
+      } });
+      return new Response(stream, { status: 200 });
     }
     const snapshot = { ...account }, fails = accountFails;
     if (accountDelayMs) await new Promise((r) => setTimeout(r, accountDelayMs));
@@ -187,16 +195,22 @@ accountFails = false; forgetAccountStatus();
    pile up, or let a late or failed read undo a known hold. */
 const accountReads = () => calls.filter((c) => c.url.endsWith('/v1/account')).length;
 let n0 = accountReads();
-accountDelayMs = 30;
-await Promise.all([req('/api/checkout/config'), req('/api/checkout/config'), req('/api/checkout/config')]);
-check('requests that arrive while the account is being read share one read', accountReads() === n0 + 1, String(accountReads() - n0));
-accountDelayMs = 0; forgetAccountStatus();
+await req('/api/checkout/config'); await req('/api/checkout/config');
+check('once read, the answer serves later requests without another Stripe call', accountReads() === n0 + 1, String(accountReads() - n0));
+forgetAccountStatus();
 
 accountHangs = true;
 let t0 = Date.now();
 body = await (await req('/api/checkout/config')).json();
 check('a stalled account read gives up within seconds and leaves checkout open', body.enabled === true && Date.now() - t0 < 5000, `${Date.now() - t0}ms`);
 accountHangs = false; forgetAccountStatus();
+
+/* A reply whose headers arrive but whose body never finishes. */
+accountStallsBody = true;
+t0 = Date.now();
+body = await (await req('/api/checkout/config')).json();
+check('a reply that stalls halfway also gives up within seconds', body.enabled === true && Date.now() - t0 < 5000, `${Date.now() - t0}ms`);
+accountStallsBody = false; forgetAccountStatus();
 
 /* An older, healthy read finishing after a newer one that found a hold. */
 accountDelayMs = 60;
