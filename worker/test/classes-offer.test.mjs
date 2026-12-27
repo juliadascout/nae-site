@@ -115,8 +115,13 @@ check('a class reserved with the box ticked records express consent', res.status
     window: { naeSource: () => ({ utm_source: 'instagram' }) },
     location: { search: '', pathname: '/classes/', assign() {} }, history: { replaceState() {} },
     URLSearchParams, sessionStorage: {},
-    fetch: async (u, init) => { sent.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ url: 'https://checkout.stripe.com/x' }) }; },
+    fetch: async (u, init) => {
+      if (u === '/api/checkout/config') return { ok: true, json: async () => ({ enabled: true }) };
+      sent.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ url: 'https://checkout.stripe.com/x' }) };
+    },
   });
+  await new Promise((r) => setTimeout(r, 0));
+  check('...and with checkout open, Reserve My Spot stays', go.hidden === false);
   const field = inserted[0] && inserted[0][0];
   const input = field && field.children[1];
   check('/classes/ asks for the email once, above the workshops, in the course pages\' field',
@@ -142,6 +147,68 @@ check('a class reserved with the box ticked records express consent', res.status
   tick.checked = true;
   go.on();
   check('...and true once ticked', sent.length === 2 && sent[1].news === true, JSON.stringify(sent[1]));
+}
+
+/* During a Stripe hold the checkout says closed (worker/stripe.js
+   accountStatus): the reservation controls go, and the page's own Book a call
+   link is offered instead of a button that can only be refused. */
+{
+  const { runInNewContext } = await import('node:vm');
+  const mk = (tag = 'DIV') => ({ tagName: tag, children: [], value: '', hidden: false, attrs: {}, appendChild(c) { this.children.push(c); return c; },
+    setAttribute(k, v) { this.attrs[k] = v; }, scrollIntoView() {}, focus() {}, closest() { return null; },
+    checkValidity() { return true; }, addEventListener(t, f) { this.on = f; } });
+  const msg = mk('P'), go = mk('BUTTON'), list = mk(), kit = mk('INPUT'), kitLabel = mk('LABEL');
+  kit.closest = () => kitLabel;
+  const inserted = [];
+  list.parentNode = { insertBefore: (n) => inserted.push(n) };
+  const card = { querySelector: (q) => ({ '[data-go]': go, '[data-kit]': kit, '[data-studio]': { value: 'loc-rch' }, h2: { textContent: 'Threading' } })[q],
+    querySelectorAll: () => [go, kit], getAttribute: () => tw.id };
+  const root = { querySelector: (q) => (q === '[data-msg]' ? msg : q === '[data-live-classes]' ? list : null),
+    querySelectorAll: (q) => (q === '[data-offer]' ? [card] : inserted) };
+  const sent = [];
+  runInNewContext(readFileSync(new URL('../../assets/blackfriday.js', import.meta.url), 'utf8'), {
+    document: { getElementById: () => root, createElement: (t) => mk(String(t).toUpperCase()), createTextNode: (t) => ({ textContent: t }),
+      querySelector: (q) => (/calendar\.app\.google/.test(q) ? { href: 'https://calendar.app.google/LCuCVyxqmcADXTeH6' } : null) },
+    window: {}, location: { search: '', pathname: '/classes/', assign() {} }, history: { replaceState() {} },
+    URLSearchParams, sessionStorage: {},
+    fetch: async (u, init) => {
+      if (u === '/api/checkout/config') return { ok: true, json: async () => ({ enabled: false }) };
+      sent.push(u); return { ok: false, json: async () => ({}) };
+    },
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  const link = msg.children.find((c) => c.href);
+  check('during a hold /classes/ hides Reserve My Spot, the kit box and the email fields',
+    go.hidden === true && go.disabled === true && kitLabel.hidden === true && inserted.length === 3 && inserted.every((n) => n.hidden === true));
+  check('...and says online payment is paused, with the page\'s own Book a call link',
+    msg.hidden === false && /paused/.test(msg.textContent) && link && link.href === 'https://calendar.app.google/LCuCVyxqmcADXTeH6', JSON.stringify(msg.children));
+  check('...and asks the checkout for nothing else', sent.length === 0, JSON.stringify(sent));
+}
+
+/* Back from Stripe during a hold: the cancellation line stays, it is not
+   replaced by the paused line when the config answer arrives. */
+{
+  const { runInNewContext } = await import('node:vm');
+  const mk = (tag = 'DIV') => ({ tagName: tag, children: [], value: '', hidden: false, attrs: {}, appendChild(c) { this.children.push(c); return c; },
+    setAttribute(k, v) { this.attrs[k] = v; }, scrollIntoView() {}, focus() {}, closest() { return null; },
+    checkValidity() { return true; }, addEventListener(t, f) { this.on = f; } });
+  const msg = mk('P'), go = mk('BUTTON'), list = mk();
+  list.parentNode = { insertBefore() {} };
+  const card = { querySelector: (q) => ({ '[data-go]': go, '[data-kit]': null, '[data-studio]': { value: 'loc-rch' }, h2: { textContent: 'Threading' } })[q],
+    querySelectorAll: () => [go], getAttribute: () => tw.id };
+  const root = { querySelector: (q) => (q === '[data-msg]' ? msg : q === '[data-live-classes]' ? list : null),
+    querySelectorAll: (q) => (q === '[data-offer]' ? [card] : []) };
+  const loc = { search: '?checkout=cancelled', pathname: '/classes/', assign() {} };
+  runInNewContext(readFileSync(new URL('../../assets/blackfriday.js', import.meta.url), 'utf8'), {
+    document: { getElementById: () => root, createElement: (t) => mk(String(t).toUpperCase()), createTextNode: (t) => ({ textContent: t }),
+      querySelector: () => ({ href: 'https://calendar.app.google/LCuCVyxqmcADXTeH6' }) },
+    window: {}, location: loc, history: { replaceState() { loc.search = ''; } },
+    URLSearchParams, sessionStorage: {},
+    fetch: async (u) => (u === '/api/checkout/config' ? { ok: true, json: async () => ({ enabled: false }) } : { ok: false, json: async () => ({}) }),
+  });
+  await new Promise((r) => setTimeout(r, 0));
+  check('back from Stripe during a hold, the cancellation line is not replaced (controls still hidden)',
+    /cancelled/.test(msg.textContent) && !/paused/.test(msg.textContent) && go.hidden === true, msg.textContent);
 }
 
 /* Paid: the three-day class books all three days. */

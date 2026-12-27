@@ -9,7 +9,7 @@ import { SIMULATE_PATH, handleTestPurchase, isSimulated, simulatedStatus } from 
 import { BOOKING_PREFIX, handleBooking } from "./booking.js";
 import bookingConfig from "./booking-config.json";
 import classes from "./classes.json";
-import { checkoutReady, stripeMode, createSession, sessionStatus, handleWebhook, health, logSessionFailure } from "./stripe.js";
+import { checkoutReady, checkoutOpen, accountStatus, holdReason, stripeMode, createSession, sessionStatus, handleWebhook, health, logSessionFailure } from "./stripe.js";
 import { BF_PATH } from "./blackfriday.js";
 import { WELCOME_PATH, handleWelcome } from "./welcome.js";
 import { SECOND_COURSE, secondCourse } from "./secondcourse.js";
@@ -178,7 +178,9 @@ export default {
         catch (e) { return fail(500, "Not available just now", e.message); }
       }
       if (path === "/api/checkout/config" && request.method === "GET") {
-        return json({ currency: prices.currency, mode: stripeMode(env), enabled: checkoutReady(env) });
+        /* Shut while Stripe holds the account (stripe.js accountStatus): the
+           page then shows Book a call only, not a Pay button that fails. */
+        return json({ currency: prices.currency, mode: stripeMode(env), enabled: await checkoutOpen(env) });
       }
       /* Is checkout configured, and does Stripe accept the key and the tax
          rate? A checkout that fails gives the buyer a generic apology by
@@ -216,6 +218,10 @@ export default {
           return fail(status, message, detail);
         };
         if (!checkoutReady(env)) return refuse(503, "Checkout is not open yet");
+        const account = await accountStatus(env);
+        if (account && !account.chargesEnabled) {
+          return refuse(503, "Online payment is paused just now", holdReason(account));
+        }
         try {
           /* The same second-course answer the quote gave, worked out again
              here: the page's word for it is never taken. */

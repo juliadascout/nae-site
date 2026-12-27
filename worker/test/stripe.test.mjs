@@ -50,6 +50,12 @@ const calls = [];
 let taxRate = { id: 'txr_test_hst', percentage: 13, inclusive: false, active: true, display_name: 'HST' };
 let existingRates = [];
 let stripeRefuses = null;   // a message: Stripe answers the session call with this error
+/* The account itself (GET /v1/account): charges on unless a test holds it. */
+let account = { charges_enabled: true, payouts_enabled: true, requirements: { disabled_reason: null, past_due: [] } };
+let accountFails = false;
+let accountDelayMs = 0;      // answer the account read this late
+let accountHangs = false;    // never answer it (until the caller gives up)
+let accountStallsBody = false; // send headers, then never finish the body
 const createdRates = [];
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url);
@@ -62,6 +68,24 @@ globalThis.fetch = async (url, init = {}) => {
   if (m) return new Response(JSON.stringify(sessionObj(/FREE/.test(m[1])
     ? { id: m[1], payment_status: 'no_payment_required', payment_intent: null, amount_total: 0 }
     : { id: m[1] })), { status: 200 });
+  if (u.endsWith('/v1/account') && (init.method || 'GET') === 'GET') {
+    if (accountHangs) {
+      return new Promise((_, reject) => {
+        if (init.signal) init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    }
+    if (accountStallsBody) {
+      const stream = new ReadableStream({ start(c) {
+        c.enqueue(new TextEncoder().encode('{"id":"acct_test",'));
+        if (init.signal) init.signal.addEventListener('abort', () => c.error(new Error('aborted')));
+      } });
+      return new Response(stream, { status: 200 });
+    }
+    const snapshot = { ...account }, fails = accountFails;
+    if (accountDelayMs) await new Promise((r) => setTimeout(r, accountDelayMs));
+    if (fails) return new Response(JSON.stringify({ error: { type: 'api_error', message: 'try again' } }), { status: 500 });
+    return new Response(JSON.stringify({ id: 'acct_test', object: 'account', ...snapshot }), { status: 200 });
+  }
   if (u.includes('/v1/tax_rates/')) return new Response(JSON.stringify(taxRate), { status: 200 });
   if (u.includes('/v1/tax_rates?')) return new Response(JSON.stringify({ data: existingRates }), { status: 200 });
   if (u.endsWith('/v1/tax_rates') && init.method === 'POST') {
@@ -136,6 +160,76 @@ const before = calls.length;
 body = await (await req('/api/checkout/health')).json();
 check('a key that is not Stripe\'s is never sent to Stripe', body.ok === false && calls.length === before, JSON.stringify(body));
 env.STRIPE_SECRET_KEY = 'sk_test_abc123';
+
+/* ------------------------------------------- a Stripe hold on the account */
+/* 29 Oct to 1 Dec 2026: Stripe paused charges until a document and an ID were
+   sent, then refused new sessions. The Pay button must shut, not fail. */
+const { forgetAccountStatus } = await import('../stripe.js');
+account = { charges_enabled: false, payouts_enabled: false, requirements: { disabled_reason: 'requirements.past_due', past_due: ['company.verification.document'] } };
+forgetAccountStatus();
+body = await (await req('/api/checkout/config')).json();
+check('a hold on the account shuts the Pay button', body.enabled === false, JSON.stringify(body));
+const sessionsBefore = calls.filter((c) => c.url.endsWith('/v1/checkout/sessions')).length;
+const origLog = console.log; const holdLines = []; console.log = (l) => holdLines.push(String(l));
+res = await post('/api/checkout/session', { courseId, withKit: false });
+console.log = origLog;
+body = await res.json();
+check('a session asked for during a hold is refused before Stripe is asked', res.status === 503 && /paused/.test(body.error)
+  && calls.filter((c) => c.url.endsWith('/v1/checkout/sessions')).length === sessionsBefore, `${res.status} ${JSON.stringify(body)}`);
+check('the refusal is logged with Stripe\'s reason, and nothing about the buyer', holdLines.some((l) => /checkout_session_failed/.test(l) && /requirements\.past_due/.test(l)), holdLines.join(' | '));
+body = await (await req('/api/checkout/health')).json();
+check('health names the hold', body.ok === false && /paused charges/.test(body.reason) && body.account && body.account.chargesEnabled === false, JSON.stringify(body));
+const asked = calls.filter((c) => c.url.endsWith('/v1/account')).length;
+await req('/api/checkout/config'); await req('/api/checkout/config');
+check('the account answer is remembered, so a page view is not a Stripe call', calls.filter((c) => c.url.endsWith('/v1/account')).length === asked);
+account = { charges_enabled: true, payouts_enabled: true, requirements: { disabled_reason: null, past_due: [] } };
+forgetAccountStatus();
+check('once Stripe lifts the hold, the Pay button is back', (await (await req('/api/checkout/config')).json()).enabled === true);
+accountFails = true; forgetAccountStatus();
+check('if Stripe cannot be asked, checkout stays open (a passing error never shuts it)', (await (await req('/api/checkout/config')).json()).enabled === true);
+body = await (await req('/api/checkout/health')).json();
+check('health still answers when the account cannot be read', body.ok === true && body.account === null, JSON.stringify(body));
+accountFails = false; forgetAccountStatus();
+
+/* Copilot's review of PR 131: the lookup is advisory, so it must not stall,
+   pile up, or let a late or failed read undo a known hold. */
+const accountReads = () => calls.filter((c) => c.url.endsWith('/v1/account')).length;
+let n0 = accountReads();
+await req('/api/checkout/config'); await req('/api/checkout/config');
+check('once read, the answer serves later requests without another Stripe call', accountReads() === n0 + 1, String(accountReads() - n0));
+forgetAccountStatus();
+
+accountHangs = true;
+let t0 = Date.now();
+body = await (await req('/api/checkout/config')).json();
+check('a stalled account read gives up within seconds and leaves checkout open', body.enabled === true && Date.now() - t0 < 5000, `${Date.now() - t0}ms`);
+accountHangs = false; forgetAccountStatus();
+
+/* A reply whose headers arrive but whose body never finishes. */
+accountStallsBody = true;
+t0 = Date.now();
+body = await (await req('/api/checkout/config')).json();
+check('a reply that stalls halfway also gives up within seconds', body.enabled === true && Date.now() - t0 < 5000, `${Date.now() - t0}ms`);
+accountStallsBody = false; forgetAccountStatus();
+
+/* An older, healthy read finishing after a newer one that found a hold. */
+accountDelayMs = 60;
+const slowOpen = req('/api/checkout/config');            // reads "open", slowly
+await new Promise((r) => setTimeout(r, 5));
+accountDelayMs = 0;
+account = { charges_enabled: false, payouts_enabled: false, requirements: { disabled_reason: 'requirements.past_due', past_due: ['x'] } };
+await req('/api/checkout/health');                        // reads the hold, fast
+await slowOpen;
+check('a late, older read does not reopen checkout over a newer hold', (await (await req('/api/checkout/config')).json()).enabled === false);
+
+/* The health page's own read fails: the hold it already knew still stands. */
+accountFails = true;
+body = await (await req('/api/checkout/health')).json();
+check('a failed health refresh keeps the known hold', body.ok === false && body.account && body.account.chargesEnabled === false, JSON.stringify(body));
+check('...and checkout stays shut', (await (await req('/api/checkout/config')).json()).enabled === false);
+accountFails = false;
+account = { charges_enabled: true, payouts_enabled: true, requirements: { disabled_reason: null, past_due: [] } };
+forgetAccountStatus();
 
 /* ---------------------------------------------------- creating a session */
 res = await post('/api/checkout/session', { courseId, withKit: true, locationId: studioId, returnPath: `/courses/${course.slug}/`, amount: 1, total: '1.00' });

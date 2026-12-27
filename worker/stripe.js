@@ -51,6 +51,83 @@ export function checkoutReady(env) {
   return env.CHECKOUT_ENABLED === "true" && !keyProblem(env) && !!env.STRIPE_WEBHOOK_SECRET;
 }
 
+/* Can the Stripe account take a charge right now?
+
+   Configured is not the same as able to charge. From 29 Oct to 1 Dec 2026
+   Stripe held the account for a business document and a photo ID: incoming
+   charges were paused the whole time, and from about 27 Nov Stripe refused to
+   make new checkout sessions at all. Every Pay press in those days ended on
+   "Could not start the payment" (the 8 checkout_error events in GA4, 29 Nov to
+   1 Dec), and nothing on the site said why. This asks Stripe, so a hold like
+   that shuts the Pay button and leaves Book a call, instead of a button that
+   fails, and /api/checkout/health names the hold.
+
+   Advisory, so it never stands in the way of a working checkout:
+   - remembered for ten minutes per isolate, so a page view is not a Stripe call;
+   - no read is shared between requests: Cloudflare drops a promise's
+     continuation when the request that started it has ended, so a shared
+     read could leave later requests waiting on nothing. Each request that
+     finds no fresh answer does its own read, bounded below;
+   - three seconds at most; a read that is slow or fails is "unknown" (null),
+     and unknown leaves checkout as the configuration says;
+   - a failed read never replaces an answer that is still fresh, and an older
+     read that finishes late never replaces a newer one. */
+const ACCOUNT_TTL_MS = 10 * 60 * 1000;
+const ACCOUNT_UNKNOWN_TTL_MS = 60 * 1000;
+const ACCOUNT_TIMEOUT_MS = 3000;
+const emptyCache = () => ({ key: null, at: 0, ttl: 0, value: null, seq: 0 });
+let accountCache = emptyCache();
+let accountSeq = 0;
+
+/* For the tests: start from nothing. */
+export function forgetAccountStatus() {
+  accountCache = emptyCache();
+}
+
+async function readAccount(env) {
+  try {
+    const a = await stripe(env, "GET", "/account", undefined, { timeoutMs: ACCOUNT_TIMEOUT_MS });
+    const req = (a && a.requirements) || {};
+    return {
+      chargesEnabled: a.charges_enabled !== false,
+      payoutsEnabled: a.payouts_enabled !== false,
+      disabledReason: req.disabled_reason || null,
+      pastDue: Array.isArray(req.past_due) ? req.past_due.length : 0,
+    };
+  } catch (e) {
+    return null;
+  }
+}
+
+/* fresh: read now even if a remembered answer is fresh (the health page). */
+export async function accountStatus(env, { fresh = false, now = () => Date.now() } = {}) {
+  if (keyProblem(env)) return null;
+  const key = env.STRIPE_SECRET_KEY;
+  const live = () => accountCache.key === key && now() - accountCache.at < accountCache.ttl;
+  if (!fresh && live()) return accountCache.value;
+  const seq = ++accountSeq;
+  const value = await readAccount(env);
+  const known = live() && accountCache.value ? accountCache.value : null;
+  /* Unknown never wipes a known answer that is still fresh. */
+  if (!value && known) return known;
+  /* A newer read already landed: keep it. */
+  if (accountCache.key === key && accountCache.seq > seq) return accountCache.value;
+  accountCache = { key, at: now(), ttl: value ? ACCOUNT_TTL_MS : ACCOUNT_UNKNOWN_TTL_MS, value, seq };
+  return value;
+}
+
+/* Configured, and Stripe has not paused charges on the account. */
+export async function checkoutOpen(env) {
+  if (!checkoutReady(env)) return false;
+  const a = await accountStatus(env);
+  return !a || a.chargesEnabled;
+}
+
+/* What a hold looks like in a log line and on the health page: never anything
+   about the buyer, only Stripe's own reason code. */
+export const holdReason = (a) =>
+  `Stripe has paused charges on the account${a && a.disabledReason ? ` (${a.disabledReason})` : ""}`;
+
 /* Stripe takes form encoding with bracketed keys: line_items[0][price_data][currency]. */
 function form(obj, prefix = "", out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -62,18 +139,31 @@ function form(obj, prefix = "", out = new URLSearchParams()) {
   return out;
 }
 
-export async function stripe(env, method, path, params) {
+export async function stripe(env, method, path, params, { timeoutMs = 0 } = {}) {
   const problem = keyProblem(env);
   if (problem) throw new Error(problem);
-  const r = await fetch(`${API}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
-      ...(params ? { "content-type": "application/x-www-form-urlencoded" } : {}),
-    },
-    body: params ? form(params).toString() : undefined,
-  });
-  const body = await r.json().catch(() => null);
+  /* A deadline only where the caller asks for one (the account lookup): the
+     payment calls keep waiting for Stripe's answer, as they always have. */
+  const ctl = timeoutMs > 0 && typeof AbortController === "function" ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+  let r, body;
+  try {
+    r = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+        ...(params ? { "content-type": "application/x-www-form-urlencoded" } : {}),
+      },
+      body: params ? form(params).toString() : undefined,
+      ...(ctl ? { signal: ctl.signal } : {}),
+    });
+    /* The deadline covers the body too: a reply that stalls halfway is as
+       stuck as one that never starts. */
+    body = await r.json().catch(() => null);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (ctl && ctl.signal.aborted) throw new Error(`Stripe did not answer ${method} ${path} in time`);
   if (!r.ok) {
     const msg = body && body.error ? `${body.error.type || ""} ${body.error.message || ""}`.trim() : `HTTP ${r.status}`;
     throw new Error(`Stripe refused ${method} ${path}: ${msg}`);
@@ -497,6 +587,14 @@ export async function health(env) {
     const right = Number(r.percentage) === 13 && r.inclusive === false && r.active === true;
     if (!right) return { ...out, ok: false, reason: "the tax rate is not an active, exclusive 13%" };
     if (!out.webhookSecretSet) return { ...out, ok: false, reason: "STRIPE_WEBHOOK_SECRET is not set" };
+    /* Fresh, not the remembered answer: this page is where a hold is checked.
+       If Stripe cannot be asked just now, a known answer that is still fresh
+       stands. */
+    const a = await accountStatus(env, { fresh: true });
+    out.account = a
+      ? { chargesEnabled: a.chargesEnabled, payoutsEnabled: a.payoutsEnabled, disabledReason: a.disabledReason, pastDue: a.pastDue }
+      : null;
+    if (a && !a.chargesEnabled) return { ...out, ok: false, reason: holdReason(a) };
     return { ...out, ok: out.enabled, reason: out.enabled ? "ready" : "CHECKOUT_ENABLED is not true" };
   } catch (e) {
     return { ...out, ok: false, reason: e.message };
